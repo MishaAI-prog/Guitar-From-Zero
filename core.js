@@ -1,0 +1,152 @@
+// Чиста логіка без браузера: висота звуку, ноти, підказки.
+(function (root) {
+  const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+  const UA = ['До', 'До-дієз', 'Ре', 'Ре-дієз', 'Мі', 'Фа', 'Фа-дієз', 'Соль', 'Соль-дієз', 'Ля', 'Ля-дієз', 'Сі'];
+  // струна 1 - найтонша, 6 - найтовща
+  const OPEN = { 1: 64, 2: 59, 3: 55, 4: 50, 5: 45, 6: 40 };
+  const freqOf = m => 440 * Math.pow(2, (m - 69) / 12);
+  const midiOf = f => 69 + 12 * Math.log2(f / 440);
+  const nameOf = m => NAMES[((m % 12) + 12) % 12];
+  const fullName = m => nameOf(m) + ' (' + UA[((m % 12) + 12) % 12] + ')';
+  const midiAt = (s, f) => OPEN[s] + f;
+
+  function rms(b) { let s = 0; for (let i = 0; i < b.length; i++) s += b[i] * b[i]; return Math.sqrt(s / b.length); }
+
+  // YIN. Повертає частоту в Гц або null.
+  function detect(buf, rate) {
+    const min = Math.floor(rate / 1400), max = Math.ceil(rate / 65);
+    const W = Math.min(2048, buf.length - max - 1);
+    if (W < 512) return null;
+    const d = new Float32Array(max + 1);
+    let sum = 0;
+    d[0] = 1;
+    for (let t = 1; t <= max; t++) {
+      let s = 0;
+      for (let i = 0; i < W; i++) { const x = buf[i] - buf[i + t]; s += x * x; }
+      sum += s;
+      d[t] = sum ? s * t / sum : 1;
+    }
+    let best = -1;
+    for (let t = min; t < max; t++) {
+      if (d[t] < 0.15) { while (t + 1 < max && d[t + 1] < d[t]) t++; best = t; break; }
+    }
+    if (best < 0) return null;
+    const a = d[best - 1], b = d[best], c = d[best + 1], q = a - 2 * b + c;
+    return rate / (best + (q ? (a - c) / (2 * q) : 0));
+  }
+
+  function fft(re, im) {
+    const n = re.length;
+    for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; } }
+    for (let len = 2; len <= n; len <<= 1) {
+      const h = len >> 1, c = new Float64Array(h), s = new Float64Array(h);
+      for (let k = 0; k < h; k++) { c[k] = Math.cos(-2 * Math.PI * k / len); s[k] = Math.sin(-2 * Math.PI * k / len); }
+      for (let i = 0; i < n; i += len) for (let k = 0; k < h; k++) { const a = i + k, q = a + h, x = re[q] * c[k] - im[q] * s[k], y = re[q] * s[k] + im[q] * c[k]; re[q] = re[a] - x; im[q] = im[a] - y; re[a] += x; im[a] += y; }
+    }
+  }
+  // Обережний слух: або впевнена нота, або чесне «не впевнений».
+  // Обертони справжньої струни трохи «розтягнуті» (B). Шукаємо f і B, які пояснюють найбільше звуку.
+  function listen(buf, rate) {
+    const f0 = detect(buf, rate); if (!f0) return { f: null, why: 'mix' };
+    const N = buf.length, re = new Float64Array(N), im = new Float64Array(N), bin = rate / N, half = N >> 1, P = new Float64Array(half + 1);
+    for (let i = 0; i < N; i++) re[i] = buf[i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / N));
+    fft(re, im);
+    let all = 0; const from = Math.floor(70 / bin), to = Math.min(half, Math.floor(Math.min(6000, f0 * 12.5) / bin));
+    for (let k = from; k <= to; k++) all += P[k] = re[k] * re[k] + im[k] * im[k];
+    const near = (fr, w) => { const c = Math.round(fr / bin); let a = 0; for (let k = c - w; k <= c + w; k++) a += P[k] || 0; return a; };
+    let best = { e: -1 };
+    for (const d of [0, -10, -20, -32]) for (const B of [0, 3e-5, 1e-4, 2e-4, 4e-4]) {
+      const f = f0 * Math.pow(2, d / 1200); let e = 0;
+      for (let h = 1; h <= 24; h++) { const fr = f * h * Math.sqrt(1 + B * h * h); if (fr > Math.min(6000, f0 * 12.5)) break; e += near(fr, 2); }
+      if (e > best.e * 1.0005) best = { e, f, B };
+    }
+    const share = all ? best.e / all : 0, E = []; let f = best.f, sum = 0;
+    for (let h = 1; h <= 10 && f * h < 6000; h++) sum += E[h] = near(f * h * Math.sqrt(1 + best.B * h * h), 2);
+    for (const m of [2, 3, 4, 5]) { let x = 0; for (let h = m; h < E.length; h += m) x += E[h] || 0; if (sum && x > sum * 0.985) return { f: null, why: 'mix', clean: share }; }
+    const g = h => (E[h] || 0) / (sum || 1);
+    if (f < 76 || g(1) + g(2) < 0.02 || (f < 600 && g(1) + g(5) + g(7) < 0.02)) return { f: null, why: 'mix', clean: share }; // спільний «підзвук» двох струн
+    // точна висота: вершина першого досить сильного обертона
+    const h = f0 < 130 && g(2) > 0.02 ? 2 : g(1) > 0.02 ? 1 : 2, w0 = f0 * h / bin; let k = Math.round(w0); for (let q = Math.floor(w0) - 1; q <= Math.ceil(w0) + 1; q++) if (P[q] > P[k]) k = q;
+    const a = 0.5 * Math.log(P[k - 1] + 1e-20), b = 0.5 * Math.log(P[k] + 1e-20), c = 0.5 * Math.log(P[k + 1] + 1e-20), fine = (k + 0.5 * (a - c) / (a - 2 * b + c)) * bin / h;
+    f = Math.abs(Math.log2(fine / f0)) < 0.04 ? fine : f0;
+    return share > CLEAN ? { f, clean: share } : { f: null, why: 'mix', clean: share };
+  }
+  let CLEAN = 0.93;
+
+  // Звук струни для зразків (модель Карплуса-Стронга). Повертає хвилю однієї ноти.
+  function tone(f, rate, sec) {
+    const n = Math.floor(rate * sec), out = new Float32Array(n), P = rate / f - 0.5, N = Math.floor(P - 0.1), fr = P - N, c = (1 - fr) / (1 + fr), d = new Float32Array(N);
+    let s = 1; const rnd = () => (s = s * 16807 % 2147483647) / 1073741824 - 1;
+    let lp = 0; for (let i = 0; i < N; i++) { lp += (rnd() - lp) * 0.55; d[i] = lp; }
+    const at = Math.max(1, Math.round(N * 0.14)), src = d.slice(); for (let i = 0; i < N; i++) d[i] = src[i] - src[(i + N - at) % N]; // де торкнувся медіатор
+    let mean = 0; for (const x of d) mean += x / N; for (let i = 0; i < N; i++) d[i] -= mean;
+    const keep = Math.pow(0.001, 1 / (f * (f < 200 ? 4 : 2.6)));
+    let p = 0, prev = 0, ax = 0, ay = 0, pk = 0;
+    for (let i = 0; i < n; i++) { const x = d[p], y = keep * 0.5 * (x + prev); prev = x; const z = c * y + ax - c * ay; ax = y; ay = z; d[p] = z; p = (p + 1) % N; out[i] = x; pk = Math.max(pk, Math.abs(x)); }
+    const rel = Math.min(n, Math.floor(rate * 0.06)); for (let i = 0; i < n; i++) out[i] *= 0.9 / pk * Math.min(1, i / 40) * Math.min(1, (n - i) / rel);
+    return out;
+  }
+
+  // Що не так із зіграною нотою? midi - дробове число.
+  function judge(midi, s, f) {
+    const target = midiAt(s, f), near = Math.round(midi), cents = Math.round((midi - target) * 100);
+    if (Math.abs(cents) <= 35) return { ok: true, cents, text: Math.abs(cents) <= (f ? 22 : 15) ? 'Правильно!' : f
+      ? `Нота правильна, але на ${Math.abs(cents)} центів ${cents > 0 ? 'зависока: тисни легше' : 'занизька: перевір тюнер'}.`
+      : `Нота правильна, але струна ${cents > 0 ? 'зависока' : 'занизька'} на ${Math.abs(cents)} центів. Відкрий тюнер.` };
+    if (near === target) {
+      return { ok: false, text: cents > 0
+        ? (f ? 'Майже! Трохи зависоко: тисни легше й не тягни струну вбік. Якщо не допомогло, перевір тюнер.' : 'Струна трохи зависока. Перевір її в тюнері.')
+        : 'Трохи занизько. Найімовірніше, струна розстроїлась - перевір її в тюнері.' };
+    }
+    for (const n of [s - 1, s + 1]) {
+      if (OPEN[n] && near === midiAt(n, f)) return { ok: false, text: `Схоже, ти зачепив струну ${n}, а треба струну ${s}.` };
+    }
+    for (const n of [1, 2, 3, 4, 5, 6]) if (n !== s && near === OPEN[n] && near - OPEN[s] !== 0) return { ok: false, text: `Чую відкриту струну ${n}. Можливо, вона гуде сама: заглуши її й зіграй струну ${s} ще раз.` };
+    if ((near - target) % 12 === 0) return { ok: false, text: `Це теж ${fullName(near)}, але ${near > target ? 'вище' : 'нижче'} на октаву. Треба струна ${s}, ${f ? 'лад ' + f : 'без притискання'}.` };
+    const fret = near - OPEN[s];
+    if (f > 0 && fret === 0) return { ok: false, text: 'Чую відкриту струну: притисни її щільніше, палець біля самого металевого порожка.' };
+    if (fret >= 0 && fret <= 12 && Math.abs(fret - f) <= 5)
+      return { ok: false, text: `Чую ${fullName(near)}. На цій струні це ${fret ? 'лад ' + fret : 'відкрита струна'}, а треба ${f ? 'лад ' + f : 'не тиснути нічого'}.` };
+    return { ok: false, text: `Чую ${fullName(near)}, а треба ${fullName(target)}. Перевір, чи це струна ${s}${f ? ', лад ' + f : ' без притискання'}.` };
+  }
+
+  function tuneAdvice(midi, s) {
+    const c = Math.round((midi - OPEN[s]) * 100);
+    if (Math.abs(c) <= 5) return { cents: c, state: 'ok', text: 'Готово! Не крути більше.' };
+    if (Math.abs(c) > 300) return { cents: c, state: 'stop', text: 'СТОП, нічого не крути! Звук надто далекий від потрібного. Перевір, чи граєш саме цю струну, і зіграй ще раз. Якщо так само - спитай людину, яка вміє налаштовувати.' };
+    return { cents: c, state: c < 0 ? 'low' : 'high', text: c < 0
+      ? 'Занизько: потроху НАТЯГУЙ струну, по чверті оберту. Звук має ставати вищим. Якщо стає нижчим - крути в інший бік.'
+      : 'Зависоко: потроху ПОСЛАБЛЯЙ струну, по чверті оберту. Звук має ставати нижчим.' };
+  }
+
+  // Рівність ударів. Постійна затримка звуку прибирається медіаною.
+  function rhythmReport(hits, start, beat, count) {
+    const used = {};
+    hits.forEach(h => {
+      const i = Math.round((h - start) / beat), o = h - start - i * beat;
+      if (i >= 0 && i < count && (used[i] === undefined || Math.abs(o) < Math.abs(used[i]))) used[i] = o;
+    });
+    const v = Object.values(used);
+    if (v.length < Math.ceil(count * 0.6)) return { ok: false, text: `Почув лише ${v.length} ударів із ${count}. Грай гучніше або ближче до мікрофона.` };
+    const med = [...v].sort((a, b) => a - b)[v.length >> 1];
+    const err = Math.round(1000 * v.reduce((a, x) => a + Math.abs(x - med), 0) / v.length);
+    if (v.length < count * 0.85) return { ok: false, text: `Пропущено ${count - v.length} ударів із ${count}.` };
+    return err <= 60 ? { ok: true, text: `Рівно! Середнє відхилення ${err} мс.` }
+      : { ok: false, text: `Нерівно: удари «гуляють» у середньому на ${err} мс. Зменш темп і рахуй уголос: раз-два-три-чотири.` };
+  }
+
+  // Бій: чи є удари саме там, де треба. Напрямок руки почути не можна.
+  function patternReport(hits, start, slot, want) {
+    const raw = hits.map(h => h - start).filter(h => h > -slot * 0.5 && h < slot * (want[want.length - 1] + 1));
+    if (raw.length < want.length * 0.5) return { ok: false, text: `Почув лише ${raw.length} ударів, а треба ${want.length}.` };
+    const off = raw.map(h => h - Math.round(h / slot) * slot).sort((a, b) => a - b), med = off[off.length >> 1];
+    const got = new Set(raw.map(h => Math.round((h - med) / slot))), miss = want.filter(x => !got.has(x)), extra = [...got].filter(x => !want.includes(x));
+    const err = Math.round(1000 * off.reduce((a, x) => a + Math.abs(x - med), 0) / off.length);
+    if (miss.length) return { ok: false, text: `Пропущено ударів: ${miss.length}. Слухай зразок і грай повільніше.` };
+    if (extra.length) return { ok: false, text: `Зайвих ударів: ${extra.length}. Там, де пауза, рука рухається повз струни.` };
+    return err <= 80 ? { ok: true, text: 'Чудовий ритм!' } : { ok: false, text: `Усі удари є, але нерівно: ${err} мс. Зменш темп.` };
+  }
+
+  const api = { fft, listen, tone, patternReport, OPEN, freqOf, midiOf, nameOf, fullName, midiAt, rms, detect, judge, tuneAdvice, rhythmReport };
+  if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
+})(this);
