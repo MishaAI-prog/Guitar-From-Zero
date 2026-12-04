@@ -1,0 +1,42 @@
+// Збережений стан: лише на цьому комп'ютері (localStorage у теці програми). Нічого не надсилається.
+(function () {
+  const KEY = 'gfz3';
+  const blank = () => ({
+    v: 3,
+    done: {},     // урок -> 'ok' (перевірено слухом) або 'self' (пройдено без перевірки)
+    pass: {},     // 'урок:крок' -> 'ok' | 'self'
+    rep: {},      // розумне повторення: урок -> { b, due }
+    days: {},     // день -> хвилин гри
+    tuned: {},    // день -> { струна: 1 }
+    str: {},      // вивчені струни цієї гітари (для «яка струна»)
+    score: [0, 0],
+    notes: {},    // 'струна-лад' -> [вийшло, ні]
+    ear: null,    // перевірка слуху: { day, ok }
+    level: null,  // остання перевірка гучності: { day, ok }
+    gate: 0.004, boost: 'a', autoG: 1, vol: 0.9, theme: 'dark', dev: '', seen: false, skipSong: {}
+  });
+  let st = blank();
+  try {
+    const old = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (old && old.v === 3) for (const k in st) if (old[k] !== undefined && typeof old[k] === typeof st[k]) st[k] = old[k];
+  } catch (e) {}
+  // Зі старої версії беремо лише вивчений звук струн: він стосується гітари, а не уроків.
+  try { if (!Object.keys(st.str).length) { const o = JSON.parse(localStorage.getItem('guitar-stats') || '{}'); if (o.str && typeof o.str === 'object') st.str = o.str; } } catch (e) {}
+  if (!['a', '1', '4', '12', '35'].includes(st.boost)) st.boost = 'a';
+  for (const [k, v, hi] of [['gate', 0.004, 0.03], ['vol', 0.9, 1.5], ['autoG', 1, 40]]) if (!(st[k] > 0 && st[k] <= hi)) st[k] = v;
+
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
+  const day = (n = 0) => { const d = new Date(); d.setDate(d.getDate() - n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const streak = () => { let n = 0, i = st.days[day()] ? 0 : 1; while ((st.days[day(i)] || 0) > 0) { n++; i++; } return n; };
+  const tunedToday = () => Object.keys(st.tuned[day()] || {}).length === 6;
+
+  // Резервна копія прогресу у файл і назад.
+  function backup() { return new Blob([JSON.stringify({ app: 'gitara-z-nulya', ...st }, null, 1)], { type: 'application/json' }); }
+  function restore(text) {
+    const o = JSON.parse(text);
+    if (!o || o.app !== 'gitara-z-nulya' || o.v !== 3) throw Error('Це не файл прогресу цієї програми. Нічого не змінено.');
+    const fresh = blank(); for (const k in fresh) st[k] = o[k] !== undefined && typeof o[k] === typeof fresh[k] ? o[k] : fresh[k];
+    save();
+  }
+  window.Store = { st, save, day, streak, tunedToday, backup, restore };
+})();

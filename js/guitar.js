@@ -1,0 +1,125 @@
+// «Моя гітара»: підключення, що я граю, перевірка слуху, звук для перевірки, резервна копія.
+(function () {
+  const C = window.Core, E = window.Ear, St = window.Store, st = St.st, U = window.UI, W = window.Wav;
+  const { SRC } = window.Course, $ = U.$;
+
+  U.screens.guitar = (el, tab) => {
+    el.innerHTML = `<p class="eyebrow">Yamaha Pacifica 012 · Behringer UMC202HD</p><h2>Моя гітара</h2><div class="tabs" id="gt"></div><div id="gb"></div>`;
+    let clean = null;
+    const pick = t => { if (clean) clean(); clean = null; E.listen(null); E.quiet(); clean = ({ connect, live, ear, wav, backup })[t]($('gb')); };
+    U.tabs($('gt'), [['connect', 'Підключення'], ['live', 'Що я граю'], ['ear', 'Перевірка слуху'], ['wav', 'Звук для перевірки'], ['backup', 'Прогрес']], tab || 'connect', pick);
+    pick(tab || 'connect');
+    return () => { if (clean) clean(); };
+  };
+
+  // ---------- підключення ----------
+  function connect(el) {
+    el.innerHTML = `<div class="grid"><div class="card"><h3 style="margin-top:0">Як підключити гітару</h3>
+<ol class="howto">
+<li><div>Підключи коробочку <b>UMC202HD</b> USB-кабелем до комп'ютера. Живлення вона бере з USB, у розетку не треба.</div></li>
+<li><div>Встав гітарний кабель у <b>вхід 1</b> (кругле гніздо спереду, ліворуч).</div></li>
+<li><div>Біля входу 1 натисни кнопку <b>LINE/INST</b>, щоб увімкнулося <b>INST</b>: це режим для гітари. Кнопку <b>48V не вмикай</b>, вона тільки для студійних мікрофонів.</div></li>
+<li><div>Навушники встав у гніздо <b>PHONES</b>. Натисни <b>DIRECT MONITOR</b>: тоді чуєш гітару одразу, без затримки.</div></li>
+<li><div>Ручку <b>GAIN</b> входу 1 крути, граючи голосно, поки не почне мигати червона лампочка <b>CLIP</b>. Потім поверни трохи назад, щоб вона не світилася.</div></li>
+<li><div>У Windows: правою кнопкою на значок динаміка → «Звук». На вкладках «Запис» і «Відтворення» вибери <b>UMC202HD</b> (може називатися «USB Audio CODEC») → «За замовчуванням».</div></li>
+</ol><p class="small mut">Кнопки описано за ${U.srcLinks(SRC, ['umc'])}. З цією коробочкою програму ще не перевіряли на практиці.</p></div>
+<div class="card"><h3 style="margin-top:0">Перевірка в програмі</h3>
+<div class="note safe">Програма тільки <b>слухає</b>. Ні гітару, ні коробочку, ні налаштування Windows вона не змінює.</div>
+<ol class="howto"><li><div><button class="main cmic">Увімкнути слух</button><br><span class="mut small">Якщо Windows спитає дозвіл на мікрофон, дай його.</span></div></li>
+<li><div>Якщо є кілька входів, вибери <b>UMC202HD</b> у списку вгорі, біля смужки звуку.</div></li>
+<li><div>Зіграй відкриту струну. Смужка вгорі має рухатися, а поруч з'явиться підказка: «Гучність добра», «Тихо» або «Занадто гучно».</div></li></ol>
+<label class="row" style="margin-top:10px">Чутливість у програмі <select id="boost"><option value="a">сама підбирає</option><option value="1">звичайна</option><option value="4">вища</option><option value="12">висока</option><option value="35">найвища</option></select></label>
+<p class="small mut">Це підсилення лише всередині програми. Спершу краще правильно виставити ручку GAIN.</p>
+<label class="row" style="margin-top:10px">Гучність зразків <input type="range" id="vol" min="0.1" max="1.5" step="0.05" value="${st.vol}"></label>
+<div class="note" id="hearNow">${E.on ? 'Слух увімкнено. Зіграй струну.' : 'Слух поки вимкнено.'}</div></div></div>
+<div class="card" style="margin-top:16px"><h3 style="margin-top:0">Без коробочки</h3><p>Можна й через мікрофон ноутбука, але він чує гірше: шум, кімнату, голос. Тоді грай ближче до мікрофона, у тиші, а метроном слухай у навушниках.</p></div>`;
+    $('boost').value = st.boost; $('boost').onchange = () => E.setBoost($('boost').value);
+    $('vol').oninput = () => E.setVol(+$('vol').value);
+    E.listen({ onNote(m, near) { if ($('hearNow')) $('hearNow').innerHTML = `Чую <b>${C.fullName(near)}</b>. Звук доходить!`; return true; }, onUnsure() { if ($('hearNow')) $('hearNow').textContent = 'Чую звук, але не можу розібрати ноту. Зіграй одну струну.'; } });
+  }
+
+  // ---------- що я граю (жива модель гітари) ----------
+  function live(el) {
+    el.innerHTML = '<div class="card" id="lv"></div><p class="small mut" style="margin-top:10px">Можна клацати по гітарі мишкою: тоді звучить комп\'ютер. Якщо програма помилилася зі струною, натисни правильну відповідь: вона запам\'ятає твою гітару.</p>';
+    const lv = window.Live.mount({ el: $('lv'), st, keep: St.save, play: (s, f) => E.pluck(C.midiAt(s, f)) });
+    E.listen({
+      get onTune() { return lv.mode() === 'pull' ? m => lv.pull(m) : undefined; },
+      onNote(m, near, n, dur) { if (n < 4 || dur < 0.43) return false; lv.note(m, E.long(), E.rate); return true; },
+      onTrack(m) { lv.track(m); },
+      onUnsure() { lv.mix(); }
+    });
+  }
+
+  // ---------- перевірка слуху: чи правильно програма чує шість відкритих струн ----------
+  function ear(el) {
+    const order = [6, 5, 4, 3, 2, 1]; let k = 0, res = {}, miss = 0;
+    el.innerHTML = `<div class="card"><h3 style="margin-top:0">Чи правильно я чую твою гітару?</h3>
+<p>Зіграй по черзі шість відкритих струн, від товстої до тонкої. Якщо всі шість я почую правильно, моїм «правильно» і «неправильно» можна довіряти.</p>
+${St.tunedToday() ? '' : '<div class="note"><b>Спершу налаштуй гітару.</b> Інакше я не відрізню свою помилку від розстроєної струни. <button data-g="tools">Відкрити тюнер</button></div>'}
+${E.on ? '' : '<div class="note"><b>Увімкни слух.</b> <button class="main cmic">Увімкнути</button></div>'}
+<div class="sbtn" id="es"></div><div class="fb mut" id="fb"></div><div class="row"><button id="er">↺ Почати знову</button></div>
+${st.ear ? `<p class="small mut">Остання перевірка: ${st.ear.day}, почуто правильно ${st.ear.ok} з 6.</p>` : ''}</div>`;
+    el.querySelectorAll('[data-g]').forEach(b => { b.onclick = () => U.go(b.dataset.g); });
+    const say = (t, c) => { $('fb').innerHTML = t; $('fb').className = 'fb ' + (c || ''); };
+    const draw = () => { $('es').innerHTML = order.map((s, i) => `<button class="${i === k ? 'on' : ''} ${res[s] === true ? 'ok' : ''}" disabled>${C.nameOf(C.OPEN[s])}<small>${res[s] === true ? '✓' : res[s] === false ? '✗' : 'струна ' + s}</small></button>`).join(''); };
+    function done() {
+      E.listen(null); const ok = order.filter(s => res[s] === true).length; st.ear = { day: St.day(), ok }; St.save(); draw();
+      say(ok === 6 ? '✓ Усі шість струн я почув правильно. Можна довіряти перевіркам у уроках.' : `Правильно почув ${ok} з 6. Перевір кабель і гучність (вкладка «Підключення») і спробуй ще. Якщо знову так, збережи «Звук для перевірки» й надішли мені.`, ok === 6 ? 'ok' : 'bad');
+    }
+    function listen() {
+      E.listen({
+        onNote(m, near, n) {
+          if (k >= 6) return false; const s = order[k], d = m - C.OPEN[s];
+          if (Math.abs(d) <= 0.35 && n >= 4) { res[s] = true; k++; draw(); if (k >= 6) done(); else say('✓ Струна ' + s + '. Тепер струна ' + order[k] + '.', 'ok'); return true; }
+          if (Math.abs(d) > 0.35 && n >= 8) {
+            miss++; const near1 = Math.round(m);
+            say(Math.abs(d) < 1 ? `Чую струну ${s}, але вона розстроєна (${Math.round(d * 100)} центів). Налаштуй її в тюнері.` : `Чую ${C.fullName(near1)}, а струна ${s} має звучати як ${C.fullName(C.OPEN[s])}. Зіграй саме її, відкритою.`, 'bad');
+            if (miss >= 3) { res[s] = false; miss = 0; k++; draw(); if (k >= 6) done(); else say('Пропускаю струну ' + s + '. Тепер струна ' + order[k] + '.', 'mut'); }
+            return true;
+          }
+          return false;
+        },
+        onUnsure() { say('Не впевнений, що чую: звучить кілька струн або шум. Заглуши інші струни.', 'mut'); }
+      });
+    }
+    $('er').onclick = () => { k = 0; res = {}; miss = 0; draw(); say('Зіграй відкриту струну 6 (найтовщу).', 'mut'); listen(); };
+    draw(); say('Зіграй відкриту струну 6 (найтовщу).', 'mut'); listen();
+  }
+
+  // ---------- звук для перевірки: запис, який можна надіслати, щоб підлаштувати слух ----------
+  function wav(el) {
+    let busy = false;
+    el.innerHTML = `<div class="card"><h3 style="margin-top:0">Записати звук гітари для перевірки</h3>
+<p>Програма запише ${W.TOTAL} секунд: спершу 2 секунди тиші, потім по черзі ${W.LIST.length} звуків. Збережеться файл <b>guitar-check.wav</b> у теку «Завантаження». Надішли його Claude, і він перевірить, як програма чує саме твою гітару.</p>
+<p class="mut small">Запис лишається на твоєму комп'ютері. Програма сама нічого не надсилає.</p>
+<div class="bigchord" id="wNow" style="font-size:44px">—</div><p style="text-align:center" class="mut" id="wHint">Налаштуй гітару, увімкни слух і натисни «Записати».</p>
+<div class="row" style="justify-content:center"><button class="main big" id="wGo">● Записати</button></div></div>`;
+    $('wGo').onclick = async () => {
+      if (busy) return; if (!E.on) return U.toast('Спершу увімкни слух.');
+      busy = true; $('wGo').disabled = true; E.listen(null);
+      const show = t => {
+        if (!$('wNow')) return;
+        if (t < W.QUIET) { $('wNow').textContent = 'Тиша'; $('wHint').textContent = 'Нічого не грай, заглуши струни рукою.'; return; }
+        const i = Math.min(W.LIST.length - 1, Math.floor((t - W.QUIET) / W.SLOT)), [s, f] = W.LIST[i];
+        $('wNow').textContent = `Струна ${s} · ${f ? 'лад ' + f : 'відкрита'}`; $('wHint').textContent = `Один раз удар і дай звучати. ${i + 1} з ${W.LIST.length}`;
+      };
+      try {
+        const r = await E.recordRaw(W.TOTAL, show);
+        U.download(new Blob([W.encode(r.parts, r.rate)], { type: 'audio/wav' }), 'guitar-check.wav');
+        if ($('wNow')) { $('wNow').textContent = 'Готово ✓'; $('wHint').textContent = 'Файл guitar-check.wav збережено в «Завантаження».'; }
+      } catch (e) { U.toast(e.message); }
+      busy = false; if ($('wGo')) $('wGo').disabled = false;
+    };
+  }
+
+  // ---------- резервна копія прогресу ----------
+  function backup(el) {
+    el.innerHTML = `<div class="card"><h3 style="margin-top:0">Резервна копія прогресу</h3>
+<p>Пройдені уроки, повторення й те, що програма вивчила про твою гітару, зберігаються на цьому комп'ютері. Збережи копію у файл, щоб не загубити їх, якщо зміниться Windows чи комп'ютер.</p>
+<div class="row"><button class="main" id="bSave">Зберегти прогрес у файл</button><label class="row"><button id="bLoadB">Завантажити з файлу</button><input type="file" id="bLoad" accept=".json,application/json" hidden></label></div>
+<p class="small mut">Файл збережеться в «Завантаження». Твої пісні в копію не входять: їхні файли й так у тебе є.</p></div>`;
+    $('bSave').onclick = () => U.download(St.backup(), 'gitara-progres-' + St.day() + '.json');
+    $('bLoadB').onclick = () => $('bLoad').click();
+    $('bLoad').onchange = async () => { const f = $('bLoad').files[0]; if (!f) return; try { St.restore(await f.text()); U.toast('Прогрес завантажено.'); } catch (e) { U.toast(e.message.startsWith('Це не') ? e.message : 'Не вдалося прочитати файл. Нічого не змінено.'); } };
+  }
+})();

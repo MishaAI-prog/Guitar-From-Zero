@@ -1,5 +1,5 @@
 // node check-wav.js файл.wav : що програма чує на записі зі «Зберегти звук для перевірки».
-const fs = require('fs'), C = require('./core.js'), T = require('./string.js'), W = require('./wav.js');
+const fs = require('fs'), C = require('../engine/core.js'), T = require('../engine/string.js'), W = require('../engine/wav.js');
 const b = fs.readFileSync(process.argv[2]), rate = b.readUInt32LE(24), n = (b.length - 44) >> 1, x = new Float32Array(n);
 for (let i = 0; i < n; i++) x[i] = b.readInt16LE(44 + i * 2) / 32768;
 const noise = C.rms(x.subarray(rate * 0.3, rate * 1.7));

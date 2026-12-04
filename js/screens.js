@@ -1,0 +1,259 @@
+// Сторінки: Сьогодні, заняття, курс, урок, тюнер і метроном.
+(function () {
+  const C = window.Core, A = window.Art, R = window.Review, E = window.Ear, St = window.Store, st = St.st, U = window.UI, Steps = window.Steps;
+  const { LESSONS: L, SRC, CH } = window.Course, $ = U.$, esc = U.esc;
+  const byId = id => L.find(l => l.id === id);
+  const key = (l, i) => l.id + ':' + i;
+  const stepsDone = l => l.steps.filter((_, i) => st.pass[key(l, i)]).length;
+  const locked = l => (l.need || []).filter(id => !st.done[id]);
+  const nextLesson = () => L.find(l => !st.done[l.id] && !locked(l).length && !st.skipSong[l.id]);
+  const firstOpen = l => { const i = l.steps.findIndex((_, k) => !st.pass[key(l, k)]); return i < 0 ? 0 : i; };
+  const today = () => R.today();
+  function practiceStep(l) { const i = l.steps.findIndex(s => Steps.practical(s) && Steps.kindOf(s) !== 'tuner'); return i < 0 ? null : i; }
+  function reviewList() {
+    const ids = L.filter(l => st.done[l.id] && practiceStep(l) !== null).map(l => l.id);
+    const due = R.due(st.rep, ids, today());
+    return [...due.filter(id => st.done[id] === 'self'), ...due.filter(id => st.done[id] !== 'self')].slice(0, 2);
+  }
+  // Що буде в сьогоднішньому занятті.
+  function plan() {
+    const t = [];
+    // Налаштування на початку - лише коли урок «Налаштування» вже пройдено: новачок спершу має дізнатися, що це.
+    if (st.done.tune && !St.tunedToday()) t.push({ type: 'tune', t: 'Налаштувати струни', why: 'щоб усе звучало правильно' });
+    const warm = st.done.spider ? [byId('spider'), 1] : st.done.open ? [byId('open'), 0] : null;
+    if (warm) t.push({ type: 'step', l: warm[0], i: warm[1], t: 'Розминка', why: warm[0].t });
+    reviewList().filter(id => !warm || id !== warm[0].id).forEach(id => { const l = byId(id); t.push({ type: 'review', l, i: practiceStep(l), t: 'Повторення', why: l.t + (st.done[id] === 'self' ? ' · перевірю слухом' : '') }); });
+    const n = nextLesson();
+    if (n) t.push({ type: 'lesson', l: n, t: stepsDone(n) ? 'Продовжити урок' : 'Новий урок', why: n.t });
+    return t;
+  }
+
+  // ---------- Сьогодні ----------
+  U.screens.today = el => {
+    const p = plan(), doneN = L.filter(l => st.done[l.id]).length, self = L.filter(l => st.done[l.id] === 'self').length;
+    const ear = st.ear && st.ear.ok === 6, lvl = st.level && st.level.ok;
+    const ready = [
+      [E.on, 'Слух увімкнено', E.on ? 'Я тебе чую.' : 'Натисни «Увімкнути слух» угорі.', E.on ? '' : '<button class="main cmic">Увімкнути</button>'],
+      [lvl, 'Гучність входу', lvl ? 'Остання перевірка: добре.' : 'Зіграй струну: угорі з\'явиться підказка про ручку GAIN.', ''],
+      [ear, 'Слух перевірено на твоїй гітарі', ear ? 'Усі 6 струн почуто правильно (' + st.ear.day + ').' : 'Поки не перевірено. Без цього я можу помилятися.', ear ? '' : '<button data-g="guitar:ear">Перевірити</button>'],
+      [St.tunedToday(), 'Струни налаштовано сьогодні', St.tunedToday() ? 'Так.' : st.done.tune ? 'Зробимо на початку заняття.' : 'Навчу в уроці «Налаштування».', '']
+    ];
+    el.innerHTML = `<div class="hero">
+<div class="card today"><p class="eyebrow" style="color:#b7b2a6">${new Date().toLocaleDateString('uk-UA', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+<h2>${p.length ? 'Сьогоднішнє заняття' : 'Курс пройдено!'}</h2>
+<p class="mut">${p.length ? 'Близько 15 хвилин. Я веду по кроках, тобі треба тільки грати.' : 'Повторюй пісні з курсу, вчи свою музику в «Мої пісні» і грай з гуртом.'}</p>
+<ol class="plan">${p.map((x, i) => `<li><i>${i + 1}</i><b>${x.t}</b><small>${esc(x.why)}</small></li>`).join('')}</ol>
+${p.length ? '<button class="main big" id="startS">Почати заняття</button>' : '<button class="main big" data-g="songs">Мої пісні</button>'}</div>
+<div class="card"><p class="eyebrow">Чи все готово</p><ul class="ready">${ready.map(([ok, t, x, b]) => `<li class="${ok ? 'ok' : 'no'}"><span class="dot">${ok ? '✓' : '!'}</span><div><b>${t}</b><small>${x}</small></div>${b}</li>`).join('')}</ul>
+<div class="stats" style="margin-top:18px"><div class="stat"><b>${doneN}<small style="font-size:16px"> / ${L.length}</small></b><span>уроків пройдено</span></div><div class="stat"><b>${St.streak()}</b><span>днів поспіль</span></div><div class="stat"><b>${U.mins(st.days[St.day()])}</b><span>хвилин гри сьогодні</span></div></div>
+${self ? `<p class="small mut" style="margin-top:12px">◐ ${self} уроків пройдено без перевірки слухом. Вони повертатимуться в повторення, поки я не почую, що виходить.</p>` : ''}</div></div>
+<div class="grid" style="margin-top:16px">
+<div class="card"><p class="eyebrow">Чесно</p><p>Я чую ноти, акорди й ритм, але <b>не бачу рук</b>. Тому в уроках є пункти «перевір сам». Найкраще для постави: 1-2 уроки з живим учителем на початку.</p></div>
+<div class="card"><p class="eyebrow">Пальці</p><p>Кінчики пальців спершу болять: шкіра звикає за 2-4 тижні. Грай короткими підходами. <b>Сильний біль, біль у зап'ясті чи оніміння: зупинись.</b></p><p class="small mut">Джерело: ${U.srcLinks(SRC, ['pain'])}</p></div></div>`;
+    if ($('startS')) $('startS').onclick = () => U.go('session');
+    el.querySelectorAll('[data-g]').forEach(b => { b.onclick = () => { const [a, t] = b.dataset.g.split(':'); U.go(a, t); }; });
+  };
+
+  // ---------- Заняття ----------
+  U.screens.session = el => {
+    const tasks = plan(), t0 = Date.now(); let k = 0, clean = null, warned = false;
+    if (!tasks.length) return U.go('today');
+    const timer = setInterval(() => {
+      const m = Math.floor((Date.now() - t0) / 60000); if ($('sMin')) $('sMin').textContent = m + ' хв';
+      if (m >= 15 && !warned) { warned = true; U.toast('Ти займаєшся вже 15 хвилин. Коротші підходи легші для пальців: можна відпочити або закінчити.', 9000); }
+    }, 5000);
+    function show() {
+      if (clean) { clean(); clean = null; }
+      E.listen(null); E.quiet(); scrollTo(0, 0);
+      if (k >= tasks.length) return finish();
+      const x = tasks[k];
+      el.innerHTML = `<div class="row" style="margin-bottom:6px"><p class="eyebrow" style="margin:0">Заняття · крок ${k + 1} з ${tasks.length} · <span id="sMin">${Math.floor((Date.now() - t0) / 60000)} хв</span></p><span class="grow"></span><button id="sOut" class="ghost">Закінчити заняття</button></div>
+<div class="steps">${tasks.map((_, i) => `<i class="${i < k ? 'd' : i === k ? 'c' : ''}"></i>`).join('')}</div><div id="sBody"></div>`;
+      $('sOut').onclick = () => finish(true);
+      const body = $('sBody');
+      if (x.type === 'lesson') { clean = player(body, x.l, { session: true, onDone: () => { k++; show(); } }); return; }
+      const s = x.type === 'tune' ? { text: 'Спершу налаштуємо гітару. Струни щодня трохи розстроюються, і тоді навіть правильна гра звучить неправильно.', tuner: true } : x.l.steps[x.i];
+      body.innerHTML = `<h2>${x.t}</h2><p class="mut">${esc(x.why)}</p><div class="card" id="stp" style="margin-top:14px"></div><div class="nav"><span class="why" id="why"></span>${x.type === 'review' ? '<button id="skipR">Пропустити</button>' : ''}<button class="main big" id="nextB" disabled>Далі →</button></div>`;
+      let res = null;
+      const o = {
+        gate(open, why) { $('nextB').disabled = !open && !res; $('why').textContent = open || res ? '' : why || ''; },
+        pass(r) { res = res === 'ok' ? 'ok' : r; $('nextB').disabled = false; $('why').innerHTML = r === 'ok' ? '<span class="ok">✓ Зараховано</span>' : r === 'self' ? '◐ Позначено: без перевірки слухом' : ''; },
+        onNext: null, keys: null
+      };
+      clean = Steps.mount($('stp'), s, o);
+      bindKeys(o, () => $('nextB'));
+      $('nextB').onclick = () => {
+        if (o.onNext && !res) o.onNext();
+        if (x.type === 'review') { R.grade(st.rep, x.l.id, res === 'ok', today()); if (res === 'ok' && st.done[x.l.id] === 'self') st.done[x.l.id] = 'ok'; St.save(); }
+        k++; show();
+      };
+      if ($('skipR')) $('skipR').onclick = () => { R.grade(st.rep, x.l.id, false, today()); St.save(); k++; show(); };
+    }
+    function finish(early) {
+      if (clean) { clean(); clean = null; }
+      clearInterval(timer); E.listen(null); St.save();
+      const n = nextLesson(), m = Math.max(1, Math.round((Date.now() - t0) / 60000));
+      el.innerHTML = `<div class="fin"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24" fill="none" stroke="var(--ok)" stroke-width="3"/><path d="M15 27l7 7 15-16" fill="none" stroke="var(--ok)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" pathLength="100"/></svg>
+<h2>${early ? 'Заняття закінчено' : 'Чудове заняття!'}</h2><p class="mut">${m} хв · ${St.streak()} ${St.streak() === 1 ? 'день' : 'днів'} поспіль</p>
+${n ? `<p>Наступного разу: <b>${esc(n.t)}</b></p>` : ''}<p class="mut">Пальці відпочивають. Завтра продовжимо з того самого місця.</p>
+<div class="row" style="justify-content:center;margin-top:20px"><button class="main big" id="home">На головну</button></div></div>`;
+      $('home').onclick = () => U.go('today');
+    }
+    show();
+    return () => { clearInterval(timer); if (clean) clean(); };
+  };
+
+  // клавіші: Enter - далі, пробіл - зразок
+  let keyH = null;
+  function bindKeys(o, nextBtn) {
+    if (keyH) removeEventListener('keydown', keyH);
+    keyH = e => {
+      if (e.target.closest('input,select,textarea,dialog')) return;
+      if (e.key === 'Enter' && nextBtn() && !nextBtn().disabled) { e.preventDefault(); nextBtn().click(); }
+      else if (o.keys && o.keys[e.key]) { e.preventDefault(); o.keys[e.key](); }
+    };
+    addEventListener('keydown', keyH);
+  }
+
+  // ---------- Програвач уроку ----------
+  function player(el, l, opt) {
+    let i = opt.step !== undefined ? opt.step : firstOpen(l), clean = null;
+    function show() {
+      if (clean) { clean(); clean = null; }
+      E.listen(null); E.quiet();
+      const s = l.steps[i], k = key(l, i), had = st.pass[k];
+      el.innerHTML = `<div class="lhead"><div class="grow"><p class="eyebrow">${esc(l.stage)}${l.by ? ' · ' + esc(l.by) : ''}</p><h2>${esc(l.t)}</h2><p class="mut">${esc(l.goal || '')}</p></div>
+${opt.session ? '' : '<button id="toCourse" class="ghost">← Усі уроки</button>'}</div>
+<div class="steps">${l.steps.map((_, j) => { const p = st.pass[key(l, j)]; return `<i class="${j === i ? 'c' : p === 'self' ? 'u' : p ? 'd' : ''}" title="Крок ${j + 1}"></i>`; }).join('')}</div>
+<div class="card" id="stp"></div>
+<div class="nav"><button id="prevB" ${i ? '' : 'disabled'}>← Назад</button><span class="why" id="why"></span><button class="main big" id="nextB">${i + 1 < l.steps.length ? 'Далі →' : 'Завершити урок'}</button></div>
+<p class="src">Крок ${i + 1} з ${l.steps.length} · Джерела: ${U.srcLinks(SRC, l.src)}</p>`;
+      if ($('toCourse')) $('toCourse').onclick = () => U.go('course');
+      let res = null;
+      const o = {
+        gate(open, why) { const ok = open || !!res || !!had; $('nextB').disabled = !ok; $('why').innerHTML = ok ? (had && !res ? '<span class="mut">Цей крок ти вже пройшов</span>' : '') : esc(why || ''); },
+        pass(r) {
+          res = r; const prev = st.pass[k]; st.pass[k] = prev === 'ok' || r === 'ok' ? 'ok' : prev === 'read' && r === 'self' ? 'self' : r; St.save();
+          $('nextB').disabled = false; $('why').innerHTML = r === 'ok' ? '<span class="ok">✓ Зараховано: я це почув</span>' : r === 'self' ? '◐ Позначено: без перевірки слухом' : '';
+          el.querySelectorAll('.steps i')[i].className = 'c';
+        },
+        onNext: null, keys: null
+      };
+      clean = Steps.mount($('stp'), s, o);
+      bindKeys(o, () => $('nextB'));
+      $('prevB').onclick = () => { i--; show(); };
+      $('nextB').onclick = () => {
+        if (!res && o.onNext) o.onNext();
+        if (!st.pass[k]) { st.pass[k] = Steps.practical(s) ? 'self' : 'read'; St.save(); }
+        if (i + 1 < l.steps.length) { i++; show(); return; }
+        const anySelf = l.steps.some((x, j) => Steps.practical(x) && st.pass[key(l, j)] === 'self');
+        st.done[l.id] = anySelf ? 'self' : 'ok'; R.add(st.rep, l.id, today()); St.save();
+        if (opt.onDone) return opt.onDone(st.done[l.id]);
+        doneScreen(el, l);
+      };
+    }
+    show();
+    return () => { if (clean) clean(); };
+  }
+  function doneScreen(el, l) {
+    const n = nextLesson(), self = st.done[l.id] === 'self';
+    el.innerHTML = `<div class="fin"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24" fill="none" stroke="var(--ok)" stroke-width="3"/><path d="M15 27l7 7 15-16" fill="none" stroke="var(--ok)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" pathLength="100"/></svg>
+<h2>Урок «${esc(l.t)}» пройдено</h2><p class="mut">${self ? '◐ Частину кроків пройдено без перевірки слухом. Урок повернеться в повторення, і там я перевірю.' : 'Я повторю його з тобою через день, потім рідше.'}</p>
+<div class="row" style="justify-content:center;margin-top:20px">${n ? `<button class="main big" id="nx">Далі: ${esc(n.t)}</button>` : ''}<button id="cs">Усі уроки</button></div></div>`;
+    if ($('nx')) $('nx').onclick = () => U.go('lesson', n.id);
+    $('cs').onclick = () => U.go('course');
+  }
+
+  U.screens.lesson = (el, id) => {
+    const l = byId(id); if (!l) return U.go('course');
+    if (locked(l).length) return U.go('course');
+    return player(el, l, {});
+  };
+
+  // ---------- Курс ----------
+  U.screens.course = el => {
+    const n = nextLesson(), stages = [...new Set(L.map(l => l.stage))];
+    el.innerHTML = `<p class="eyebrow">Курс з нуля · ${L.filter(l => st.done[l.id]).length} з ${L.length} уроків</p><h2>Усі уроки</h2>
+<p class="mut" style="max-width:70ch">Найкраще йти по порядку, тоді все потрібне вже буде вивчено. Підсвічений урок наступний. Пісні відкриваються, коли вивчиш їхні акорди. Акорди пісень підібрали люди на сайтах-джерелах, тож слухай оригінал.</p>
+${stages.map(sg => { const ls = L.filter(l => l.stage === sg), d = ls.filter(l => st.done[l.id]).length; return `<section class="stage"><h3>${esc(sg)} <small>${d} з ${ls.length}</small></h3><div class="grid3">${ls.map(l => {
+      const lk = locked(l), dn = st.done[l.id], part = !dn && stepsDone(l);
+      const tag = dn === 'ok' ? '<span class="tag ok">✓ пройдено</span>' : dn === 'self' ? '<span class="tag warn">◐ без перевірки</span>' : lk.length ? '<span class="tag">🔒</span>' : part ? `<span class="tag warn">${part} з ${l.steps.length}</span>` : '';
+      return `<button class="les ${l === n ? 'next' : ''} ${lk.length ? 'lock' : ''}" data-l="${l.id}"><div class="th">${window.Thumb(l)}<span class="st">${tag}</span></div><div class="tx"><b>${esc(l.t)}</b><span>${lk.length ? 'Відкриється після: ' + lk.map(x => esc(byId(x).t)).join(', ') : esc(l.goal || '')}</span></div></button>`;
+    }).join('')}</div></section>`; }).join('')}`;
+    el.querySelectorAll('[data-l]').forEach(b => { b.onclick = () => { const l = byId(b.dataset.l); if (locked(l).length) return U.toast('Спершу пройди: ' + locked(l).map(x => byId(x).t).join(', ') + '. Без цих акордів пісню не зіграти.'); U.go('lesson', l.id); }; });
+  };
+
+  // ---------- Тюнер і метроном ----------
+  U.screens.tools = (el, tab) => {
+    el.innerHTML = `<h2>Тюнер і метроном</h2><div class="tabs" id="tt"></div><div id="tb"></div>`;
+    let clean = null;
+    const pick = t => { if (clean) clean(); clean = null; E.listen(null); E.quiet(); clean = ({ tuner: tunerTab, metro: metroTab, chords: chordsTab, band: bandTab })[t]($('tb')); };
+    U.tabs($('tt'), [['tuner', 'Тюнер'], ['metro', 'Метроном'], ['chords', 'Акорди'], ['band', 'Гра з гуртом']], tab || 'tuner', pick);
+    pick(tab || 'tuner');
+    return () => { if (clean) clean(); };
+  };
+  function tunerTab(el) {
+    el.innerHTML = '<div id="tw"></div><div class="note"><b>Що таке тюнер.</b> Він слухає струну й каже, натягнути її чи послабити. Струни з часом розтягуються, тому перевіряй гітару перед кожною грою. Від товстої до тонкої: <b>E A D G B E</b>. Джерело: ' + U.srcLinks(SRC, ['tuning']) + '</div>';
+    return Steps.tuner($('tw'), null, null);
+  }
+  function metroTab(el) {
+    let on = false, timer = 0, next = 0, n = 0, bpm = 70, bars = 0;
+    el.innerHTML = `<div class="card" style="text-align:center"><div class="tnote" id="mb">70</div><p class="mut">ударів за хвилину</p>
+<input type="range" id="mr" min="40" max="200" value="70" style="width:min(520px,100%)"><div class="beats" id="mbt">${[1, 2, 3, 4].map(k => `<i>${k}</i>`).join('')}</div>
+<div class="row" style="justify-content:center"><button id="m-" >−5</button><button class="main big" id="mg">▶ Старт</button><button id="m+">+5</button></div>
+<label class="row" style="justify-content:center;margin-top:14px"><input type="checkbox" id="acc"> Поступово прискорювати: +4 кожні 8 тактів, до <select id="to">${[100, 120, 140, 160].map(v => `<option>${v}</option>`).join('')}</select></label></div>
+<p class="mut small" style="margin-top:12px">Метроном не слухає твою гру: він просто тримає рівний темп. Почни повільно, тоді прискорюйся.</p>`;
+    const set = v => { bpm = Math.max(40, Math.min(200, v)); $('mr').value = bpm; $('mb').textContent = bpm; };
+    $('mr').oninput = () => set(+$('mr').value); $('m-').onclick = () => set(bpm - 5); $('m+').onclick = () => set(bpm + 5);
+    const light = k => el.querySelectorAll('#mbt i').forEach((x, j) => x.classList.toggle('on', j === k));
+    const stop = () => { on = false; clearInterval(timer); light(-1); if ($('mg')) $('mg').textContent = '▶ Старт'; };
+    $('mg').onclick = () => {
+      if (on) return stop(); on = true; $('mg').textContent = '■ Стоп'; const ac = E.audio; next = ac.currentTime + 0.1; n = 0; bars = 0;
+      timer = setInterval(() => {
+        while (next < ac.currentTime + 0.15) {
+          const beat = n % 4, t = next; E.click(t, beat === 0); setTimeout(() => light(beat), Math.max(0, (t - ac.currentTime) * 1000));
+          if (beat === 3) { bars++; if ($('acc').checked && bars % 8 === 0 && bpm < +$('to').value) set(Math.min(+$('to').value, bpm + 4)); }
+          n++; next += 60 / bpm;
+        }
+      }, 30);
+    };
+    return stop;
+  }
+  function chordsTab(el) {
+    const lessonOf = n => L.find(l => !l.song && l.steps.some(s => s.chord === n));
+    el.innerHTML = `<p class="mut" style="max-width:70ch">Усі акорди з уроків. Форми й пальці взято з ${U.srcLinks(SRC, ['ubi'])}. На схемі товста струна внизу, як у всіх уроках.</p><div class="grid">${Object.keys(CH).map(n => `<div class="card chordcard"><div class="row"><span class="disp">${n}</span><span class="grow"></span><button data-p="${n}">▶ Акорд</button><button data-s="${n}">▶ По струнах</button></div><div class="board">${A.board(Steps.shape(n), null, true)}</div>
+<ul class="flist">${CH[n].map((f, i) => `<li><b>Струна ${6 - i}:</b> ${f < 0 ? 'не грати' : f === 0 ? 'відкрита' : 'лад ' + f + ', ' + Steps.FING[window.Course.FG[n][i]] + ' палець'}</li>`).join('')}</ul>${lessonOf(n) ? `<button data-l="${lessonOf(n).id}" class="ghost">Урок з цим акордом →</button>` : ''}</div>`).join('')}</div>`;
+    el.querySelectorAll('[data-p]').forEach(b => { b.onclick = () => E.strumChord(b.dataset.p); });
+    el.querySelectorAll('[data-s]').forEach(b => { b.onclick = () => E.playNotes(Steps.shape(b.dataset.s), 0.5); });
+    el.querySelectorAll('[data-l]').forEach(b => { b.onclick = () => U.go('lesson', b.dataset.l); });
+  }
+  function bandTab(el) {
+    const B = window.Band;
+    el.innerHTML = `<div class="card"><p class="mut">Барабани й бас грає програма. Ти граєш акорди. Почни повільно.</p><div class="row"><label>Акорди <select id="bs">${B.SEQ.map((q, i) => `<option value="${i}">${q.join(' – ')}</option>`).join('')}</select></label>
+<label>Стиль <select id="bst">${Object.entries(B.STYLE).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join('')}</select></label></div></div><div id="bw" style="margin-top:14px"></div>`;
+    let clean = null;
+    const mk = () => { if (clean) clean(); const seq = B.SEQ[+$('bs').value]; clean = bandBox($('bw'), seq, () => $('bst').value); };
+    $('bs').onchange = mk; mk();
+    return () => clean && clean();
+  }
+  function bandBox(el, seq, style) {
+    const B = window.Band; let pl = null, timer = 0;
+    el.innerHTML = `<div class="grid"><div class="card" style="text-align:center"><div class="bigchord" id="bc">${seq[0]}</div><p class="mut" id="nx">далі ${seq[1 % seq.length]}</p><p class="mut" id="cnt"></p></div><div class="board" id="brd">${A.board(Steps.shape(seq[0]), null, true)}</div></div>
+<div class="row" style="margin-top:14px"><button id="go" class="main big">▶ Грати</button><label class="row">Темп <input type="range" id="tp" min="50" max="140" value="70"> <b id="tv">70</b></label></div>`;
+    $('tp').oninput = () => { $('tv').textContent = $('tp').value; };
+    const stop = () => { clearInterval(timer); if (pl) pl.stop(); pl = null; if ($('go')) $('go').textContent = '▶ Грати'; };
+    $('go').onclick = () => {
+      if (pl) return stop();
+      const ac = E.audio, bpm = +$('tp').value, e8 = 60 / bpm / 2; pl = B.player(ac, 0.7); let n = 0, next = ac.currentTime + 0.15; $('go').textContent = '■ Зупинити';
+      timer = setInterval(() => {
+        while (next < ac.currentTime + 0.2) {
+          const a = B.at(n, seq, style()); a.play.forEach(x => pl.hit(x, next, a.chord)); const at = n, when = next;
+          setTimeout(() => { if (!$('bc')) return; if (at < 8) { $('cnt').textContent = a.count ? 'Рахунок: ' + a.count : ''; return; } if (a.e === 0) { $('bc').textContent = a.chord; $('nx').textContent = 'далі ' + a.next; $('brd').innerHTML = A.board(Steps.shape(a.chord), null, true); $('cnt').textContent = 'Такт ' + (a.bar + 1); } }, Math.max(0, (when - ac.currentTime) * 1000));
+          n++; next += e8;
+        }
+      }, 50);
+    };
+    return stop;
+  }
+  window.Screens = { plan, nextLesson, byId, player };
+})();

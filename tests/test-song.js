@@ -1,4 +1,4 @@
-const S=require('./song.js'),C=require('./core.js'),K=require('./lessons.js'),assert=require('assert');
+const S=require('../engine/song.js'),C=require('../engine/core.js'),K=require('../js/course.js'),assert=require('assert');
 (async()=>{
 const u32=n=>[n>>>24,n>>16&255,n>>8&255,n&255];
 const ev=[0,255,81,3,0x0f,0x42,0x40, 0,0x90,64,90, 96,64,0, 0,65,90, 96,65,0, 0,255,47,0];
@@ -22,7 +22,7 @@ for(const a of Object.keys(K.CH))for(const b of Object.keys(K.CH)){const r=S.jud
 assert(!S.judgeChord(S.chroma(mk2('Em',[3]),48000),'Em').ok,'muted third');
 const pat=[0,2,3,5,6,7],ph=pat.map(i=>5+i*.5+.12);assert(C.patternReport(ph,5,.5,pat).ok);assert(!C.patternReport(ph.slice(1),5,.5,pat).ok);assert(!C.patternReport([...ph,5.62],5,.5,pat).ok);
 for(let s=1;s<=6;s++){const f=C.freqOf(C.OPEN[s]),b=new Float32Array(4096);for(let i=0;i<4096;i++){const t=i/48000;[.4,1,.6,.3].forEach((a,h)=>b[i]+=.05*a*Math.sin(2*Math.PI*f*(h+1)*t*Math.sqrt(1+.0001*(h+1)**2)));b[i]+=.004*Math.sin(2*Math.PI*100*t)+.003*(Math.random()-.5)}const g=C.detect(b,48000);assert(g&&Math.abs(C.midiOf(g)-C.OPEN[s])<.15,'hum '+s+' '+g)}
-const B=require('./band.js');K.LESSONS.filter(l=>l.song).forEach(l=>{l.song.forEach(c=>assert(K.CH[c]&&B.ROOT[c]!==undefined,c));const at=K.LESSONS.indexOf(l);l.need.forEach(id=>assert(K.LESSONS.findIndex(x=>x.id===id)>=0&&K.LESSONS.findIndex(x=>x.id===id)<at,id));const learned=new Set(l.need.flatMap(id=>K.LESSONS.find(x=>x.id===id).steps.flatMap(s=>s.strum||[])));l.song.forEach(c=>assert(learned.has(c),l.id+' '+c))});
+const B=require('../engine/band.js');K.LESSONS.filter(l=>l.song).forEach(l=>{l.song.forEach(c=>assert(K.CH[c]&&B.ROOT[c]!==undefined,c));const at=K.LESSONS.indexOf(l);l.need.forEach(id=>assert(K.LESSONS.findIndex(x=>x.id===id)>=0&&K.LESSONS.findIndex(x=>x.id===id)<at,id));const learned=new Set(l.need.flatMap(id=>K.LESSONS.find(x=>x.id===id).steps.flatMap(s=>s.strum||[])));l.song.forEach(c=>assert(learned.has(c),l.id+' '+c))});
 for(const n in K.CH){const x=new Float32Array(16384);K.CH[n].forEach((f,i)=>{if(f<0)return;const w=C.tone(C.freqOf(C.midiAt(6-i,f)),48000,1);for(let k=0;k<16384;k++)x[k]+=.1*w[Math.max(0,k+2000-i*900)]});const v=S.chroma(x,48000);for(const m in K.CH)assert.strictEqual(S.judgeChord(v,m).ok,m===n,n+' як '+m)}
 console.log('OK: MIDI, tab, акорди, мелодія,',K.LESSONS.length,'уроків',K.LESSONS.reduce((a,l)=>a+l.steps.length,0),'кроків');
 })().catch(e=>{console.error(e);process.exit(1)});

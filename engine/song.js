@@ -142,15 +142,17 @@
   const keys = fr => fr.map((f, i) => f < 0 ? -1 : C.midiAt(6 - i, f)).filter(m => m >= 0);
   let forms = null, triads = null;
   function prepare() {
-    const CH = (typeof module !== 'undefined' ? require('./lessons.js') : root.Course).CH; forms = {};
+    const CH = (typeof module !== 'undefined' ? require('../js/course.js') : root.Course).CH; forms = {};
     for (const n in CH) forms[n] = { v: sound(keys(CH[n])), pcs: [...new Set(keys(CH[n]).map(m => m % 12))], lifted: CH[n].map((f, i) => f > 0 ? { s: 6 - i, v: sound(keys(CH[n].map((x, k) => k === i ? 0 : x))) } : null).filter(Boolean) };
-    triads = CHORDS.map(c => ({ name: c.name, v: sound([40 + c.r, 47 + c.r, 52 + c.r, 52 + c.r + (c.min ? 3 : 4), 59 + c.r]) }));
+    triads = CHORDS.map(c => ({ name: c.name, v: sound([36 + c.r, 43 + c.r, 48 + c.r, 48 + c.r + (c.min ? 3 : 4), 55 + c.r]) }));
   }
   function judgeChord(raw, name) {
     if (!forms) prepare();
     const t = forms[name], v = unit(raw), top = Math.max(...v), miss = t.pcs.filter(p => v[p] < top * 0.12);
-    if (miss.length) return { ok: false, text: `Не чую ноти ${miss.map(p => C.fullName(p)).join(', ')}. Якась струна глуха: перевір її окремо.` };
     const s = dot(v, t.v), other = Object.keys(forms).reduce((a, n) => dot(v, forms[n].v) > dot(v, forms[a].v) ? n : a, name);
+    // Явно інший знайомий акорд: кажемо це, а не «глуха струна».
+    if (other !== name && dot(v, forms[other].v) > s + 0.03 && !forms[other].pcs.some(p => v[p] < top * 0.12)) return { ok: false, text: `Схоже на ${other}, а треба ${name}. Перевір пальці.` };
+    if (miss.length) return { ok: false, text: `Не чую ноти ${miss.map(p => C.fullName(p)).join(', ')}. Якась струна глуха: перевір її окремо.` };
     if (other !== name) return { ok: false, text: `Схоже на ${other}, а треба ${name}. Перевір пальці.` };
     const tri = triads.reduce((a, c) => dot(v, c.v) > dot(v, a.v) ? c : a);
     if (tri.name !== name && dot(v, tri.v) > s + 0.07) return { ok: false, text: `Схоже на ${tri.name}, а треба ${name}. Перевір пальці.` };
@@ -159,6 +161,9 @@
     return { ok: true, text: name + ' звучить правильно!' };
   }
 
+  // Шаблони акордів з обертонами: у справжньої струни сильні обертони (5-й обертон Ля звучить як До-дієз), тож без них Am схожий на A.
+  let tpl = null;
+  const TPL = () => tpl || (tpl = CHORDS.map(c => { const p = new Array(12).fill(0); [36 + c.r, 43 + c.r, 48 + c.r, 48 + c.r + (c.min ? 3 : 4), 55 + c.r].forEach(m => { const f = C.freqOf(m); for (let h = 1; h < 12 && f * h < 1600; h++) p[((Math.round(C.midiOf(f * h)) % 12) + 12) % 12] += 1 / h; }); return unit(p.map(Math.sqrt)); }));
   // Метод Фудзісіми: 12 класів висоти проти 24 шаблонів + згладжування.
   async function chords(x, rate, progress) {
     const N = 4096, H = 2048, frames = Math.max(0, Math.floor((x.length - N) / H) + 1), sc = [];
@@ -170,7 +175,7 @@
       for (let k = 0; k < N; k++) { const y = x[i * H + k]; e += y * y; re[k] = y * win[k]; }
       fft(re, im);
       for (let k = 1; k < N / 2; k++) if (pc[k] >= 0) v[pc[k]] += Math.sqrt(re[k] * re[k] + im[k] * im[k]);
-      const len = Math.hypot(...v) || 1, row = CHORDS.map(c => (v[c.set[0]] + v[c.set[1]] + v[c.set[2]]) / (len * Math.sqrt(3)));
+      const u = unit(Array.from(v, Math.sqrt)), row = TPL().map(t => dot(u, t));
       row.push(Math.sqrt(e / N) < 0.004 ? 2 : 0);
       sc.push(row);
       if (progress && i % 40 === 0) { progress(i / frames); await new Promise(r => setTimeout(r)); }

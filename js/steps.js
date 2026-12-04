@@ -1,0 +1,270 @@
+// Один крок уроку. Правило: зараховуємо лише те, що програма справді почула.
+// Чого не чути (руки, постава, напрямок руки) - людина перевіряє сама, і це позначено чесно.
+// Результат кроку: 'ok' - перевірено слухом, 'self' - пройдено без перевірки, 'read' - прочитано / перевірено собою.
+(function () {
+  const C = window.Core, S = window.Song, A = window.Art, R = window.Review, E = window.Ear, St = window.Store, st = St.st, U = window.UI;
+  const { CH, FG } = window.Course, $ = U.$;
+  const FING = ['', 'вказівний', 'середній', 'безіменний', 'мізинець'];
+  const shape = n => CH[n].map((f, i) => [6 - i, f, FG[n][i]]).filter(x => x[1] >= 0);
+  const desc = ([s, f, p]) => `струна ${s}, ` + (f ? `лад ${f}${p ? ', ' + FING[p] + ' палець' : ''}` : 'відкрита');
+  const kindOf = s => s.tuner ? 'tuner' : s.notes ? 'notes' : s.strum ? 'strum' : s.rhythm ? 'rhythm' : s.pattern ? 'pattern' : s.band ? 'band' : 'read';
+  const practical = s => kindOf(s) !== 'read' && kindOf(s) !== 'band';
+  const MIRROR = { sit: 'sit', lap: 'sit', thumb: 'thumb', press: 'press', pick: 'pick' };
+
+  const fbHtml = '<div id="fb" class="fb mut" aria-live="polite"></div>';
+  function say(t, c) { const f = $('fb'); if (f) { f.innerHTML = t; f.className = 'fb ' + (c || ''); } }
+  const micNote = () => E.on ? '' : '<div class="note"><b>Слух вимкнено.</b> Без нього я не можу перевірити, чи вийшло. <button class="main cmic">Увімкнути слух</button></div>';
+  document.addEventListener('click', e => { if (e.target.closest('.cmic')) E.start(); });
+
+  // Спільний низ кроку: «пройти без перевірки» є завжди, але чесно позначається.
+  function selfBtn(onPass, label) {
+    return { html: `<button id="selfB" class="ghost b2"><b>${label || 'Пройти без перевірки'}</b><small>позначу, що слухом не перевірено</small></button>`, bind() { const b = $('selfB'); if (b) b.onclick = () => onPass('self'); } };
+  }
+
+  // ---------- читання ----------
+  function read(el, s, o) {
+    const art = s.art && A.ART[s.art] ? A.ART[s.art]() : '';
+    const mirror = MIRROR[s.art];
+    el.innerHTML = `<p class="say">${s.text}</p>${art ? `<div class="pic">${art}</div>` : ''}
+${s.check ? `<h3>Перевір себе</h3><p class="eyes">Цього я не бачу. Подивись у дзеркало або увімкни камеру й чесно постав галочки.</p><div class="checks">${s.check.map((t, i) => `<label class="chk"><input type="checkbox" id="ck${i}"> ${t}</label>`).join('')}</div>${mirror ? '<button id="mirB" class="b2"><b>Подивитися на себе в камеру</b><small>відео лишається тільки на екрані</small></button><div id="mirW"></div>' : ''}` : ''}`;
+    let mclean = null;
+    const ready = () => !s.check || s.check.every((_, i) => $('ck' + i).checked);
+    o.gate(ready(), s.check ? 'Постав усі галочки, і кнопка «Далі» відкриється' : '');
+    el.querySelectorAll('.chk input').forEach(x => { x.onchange = () => o.gate(ready(), 'Постав усі галочки, і кнопка «Далі» відкриється'); });
+    o.onNext = () => o.pass('read');
+    if ($('mirB')) $('mirB').onclick = () => { if (mclean) return; $('mirB').hidden = true; mclean = window.Mirror.mount({ el: $('mirW'), art: A.ART, say: t => U.toast(t), view: mirror }); };
+    return () => { if (mclean) mclean(); };
+  }
+
+  // ---------- ноти по одній ----------
+  function notes(el, s, o) {
+    const list = s.notes, chord = !!s.chord;
+    let i = 0, err = 0, playing = false;
+    el.innerHTML = `<p class="say">${s.text}</p>${micNote()}<div id="hud"></div>${fbHtml}
+<div class="row"><button id="demo" class="b2"><b>▶ Послухати зразок</b><small>як має звучати (пробіл)</small></button><button id="recB" class="b2"><b>● Записати себе</b><small>6 секунд, потім почуєш</small></button><button id="again" class="b2"><b>↺ Спочатку</b><small>з першої ноти</small></button><span class="grow"></span>${selfBtn(o.pass).html}</div>
+<div class="board" id="brd" style="margin-top:16px"></div><div class="scroll card" id="tb" style="margin-top:14px"></div>`;
+    selfBtn(o.pass).bind();
+    function paint(hl) {
+      const c = list[i];
+      const m = c && C.midiAt(c[0], c[1]);
+      $('hud').innerHTML = (c ? `<div class="hud" style="--k:var(--c${c[0]})"><div><small>Зіграй ноту</small><div class="num">${C.nameOf(m)}</div><div class="nm">${C.fullName(m).match(/\((.*)\)/)[1]}</div></div>
+<dl><div><dt>Струна</dt><dd>${c[0]}</dd></div><div><dt>Лад</dt><dd>${c[1] || 'відкрита'}</dd></div><div><dt>Палець</dt><dd>${c[1] ? FING[c[2]] || 'будь-який' : 'не тисни'}</dd></div><div><dt>Я чую</dt><dd id="hear">—</dd></div></dl></div>` : '<div class="hud" style="--k:var(--c4)"><div class="num">✓</div><div class="nm">Усе зіграно</div></div>')
+        + `<div class="dots">${list.map((x, k) => `<i class="${k < i ? 'd' : k === i ? 'c' : ''}"></i>`).join('')}</div>`;
+      $('brd').innerHTML = A.board(list, hl || c || null, chord);
+      const from = Math.max(0, Math.min(i - 4, list.length - 14)), part = list.slice(from, from + 14);
+      $('tb').innerHTML = A.tab(part, i - from) + (s.staff ? A.staff(part, i - from) : '');
+    }
+    function finish() {
+      E.listen(null); paint();
+      const lim = R.limit(list.length);
+      if (err <= lim) { say(`Готово! Помилок: ${err}.`, 'ok'); o.pass('ok'); }
+      else { say(`Помилок ${err}, а можна не більше ${lim}. Зіграй ще раз повільніше: краще повільно й правильно.`, 'bad'); }
+    }
+    function listen() {
+      E.listen({
+        onNote(mid, near, n) {
+          if (playing || i >= list.length) return false;
+          const [sv, fv] = list[i], r = C.judge(mid, sv, fv);
+          if ($('hear')) $('hear').textContent = C.nameOf(near);
+          const key = sv + '-' + fv, v = st.notes[key] = st.notes[key] || [0, 0];
+          if (r.ok && n >= 4) { v[0]++; i++; if (i >= list.length) finish(); else { say(r.text + ' Далі: ' + desc(list[i]) + '.', 'ok'); paint(); } return true; }
+          if (!r.ok && n >= 8) { v[1]++; err++; say(r.text, 'bad'); return true; }
+          return false;
+        },
+        onUnsure() { say('Не впевнений, що чую: звучить кілька струн або шум. Заглуши зайві струни й зіграй одну. Помилкою це не рахую.', 'mut'); }
+      });
+    }
+    $('demo').onclick = () => { playing = true; E.playNotes(list.slice(i).length ? list.slice(i) : list, 0.75, k => { if (k < 0) { playing = false; paint(); } else $('brd').innerHTML = A.board(list, (list.slice(i).length ? list.slice(i) : list)[k], chord); }); };
+    $('again').onclick = () => { E.quiet(); i = 0; err = 0; playing = false; paint(); say('Спочатку. Грай: ' + desc(list[0]) + '.', 'mut'); listen(); };
+    $('recB').onclick = async () => {
+      if (!E.on) return say('Спершу увімкни слух.', 'bad');
+      const b = $('recB'); b.disabled = true; b.firstElementChild.textContent = '● Записую 6 секунд…'; E.listen(null);
+      try { const blob = await E.recSelf(6), a = new Audio(URL.createObjectURL(blob)); E.mute(7); say('Ось як ти зіграв. Порівняй зі зразком.', 'mut'); a.onended = () => { URL.revokeObjectURL(a.src); E.mute(0.3); }; a.play(); }
+      catch (e) { say(e.message, 'bad'); }
+      if ($('recB')) { b.disabled = false; b.firstElementChild.textContent = '● Записати себе'; listen(); }
+    };
+    o.keys = { ' ': () => $('demo').click() };
+    paint(); say(E.on ? 'Грай: ' + desc(list[0]) + '.' : 'Можеш послухати зразок. Щоб я перевірив, увімкни слух.', 'mut'); listen();
+    o.gate(false, 'Зіграй усі ноти, і кнопка «Далі» відкриється');
+    return () => E.listen(null);
+  }
+
+  // ---------- удари акордами ----------
+  function strum(el, s, o) {
+    const list = s.strum; let i = 0, err = 0;
+    el.innerHTML = `<p class="say">${s.text}</p>${micNote()}
+<div class="grid"><div class="card" style="text-align:center"><p class="eyebrow">Удар по акорду</p><div class="bigchord" id="bc"></div><p class="mut" id="nx"></p><div class="dots" id="dt" style="justify-content:center"></div></div><div class="board" id="brd"></div></div>${fbHtml}
+<div class="row"><button id="demo" class="b2"><b>▶ Послухати акорд</b><small>як має звучати (пробіл)</small></button><button id="again" class="b2"><b>↺ Спочатку</b><small>з першого акорду</small></button><span class="grow"></span>${selfBtn(o.pass).html}</div>
+<p class="unsure">Грай один удар і дай акорду звучати. Я слухаю ноти акорду. Якщо якась струна глуха, скажу.</p>`;
+    selfBtn(o.pass).bind();
+    function paint() {
+      const n = list[Math.min(i, list.length - 1)];
+      $('bc').textContent = i < list.length ? n : '✓';
+      $('nx').textContent = i + 1 < list.length ? 'далі ' + list[i + 1] : i < list.length ? 'останній' : 'усе';
+      $('dt').innerHTML = list.map((x, k) => `<i class="${k < i ? 'd' : k === i ? 'c' : ''}"></i>`).join('');
+      $('brd').innerHTML = A.board(shape(n), null, true);
+    }
+    function listen() {
+      E.listen({ onChord(v) {
+        if (i >= list.length) return;
+        const r = S.judgeChord(v, list[i]);
+        if (r.ok) { i++; paint(); if (i >= list.length) { E.listen(null); const lim = R.limit(list.length); if (err <= lim) { say(`Готово! Помилок: ${err}.`, 'ok'); o.pass('ok'); } else say(`Помилок ${err}, а можна не більше ${lim}. Ще раз, повільніше.`, 'bad'); } else say(r.text + ' Далі ' + list[i] + '.', 'ok'); }
+        else { err++; say(r.text, 'bad'); }
+      } });
+    }
+    $('demo').onclick = () => E.strumChord(list[Math.min(i, list.length - 1)]);
+    $('again').onclick = () => { i = 0; err = 0; paint(); say('Спочатку: ' + list[0] + '.', 'mut'); listen(); };
+    o.keys = { ' ': () => $('demo').click() };
+    paint(); say(E.on ? 'Грай ' + list[0] + '.' : 'Щоб я перевірив, увімкни слух.', 'mut'); listen();
+    o.gate(false, 'Зіграй усі акорди, і кнопка «Далі» відкриється');
+    return () => E.listen(null);
+  }
+
+  // ---------- рівний ритм ----------
+  const hpNote = '<p class="unsure">Метроном має звучати в навушниках. Якщо слухаєш через мікрофон ноутбука, надягни навушники, інакше я почую метроном замість гітари.</p>';
+  function rhythm(el, s, o) {
+    const sub = s.rhythm, beat = 60 / 60 / sub, count = 8 * sub; let run = null;
+    el.innerHTML = `<p class="say">${s.text}</p>${micNote()}<div class="card" style="text-align:center"><p class="eyebrow">Темп 60 ударів за хвилину</p><div class="beats" id="bt">${[1, 2, 3, 4].map(n => `<i>${n}</i>`).join('')}</div><p class="mut" id="ph">Натисни «Старт». Спершу 4 клацання на рахунок, потім грай.</p></div>${fbHtml}
+<div class="row"><button id="go" class="main big">Старт</button><span class="grow"></span>${selfBtn(o.pass).html}</div>${hpNote}`;
+    selfBtn(o.pass).bind();
+    const stop = () => { if (run) { run.t.forEach(clearTimeout); run = null; } E.listen(null); $('go').disabled = false; };
+    $('go').onclick = () => {
+      if (!E.on) return say('Спершу увімкни слух: без нього я не почую удари.', 'bad');
+      stop(); const ac = E.audio, t0 = ac.currentTime + 0.3, hits = [], start = t0 + 4 * (60 / 60); $('go').disabled = true;
+      run = { t: [] };
+      for (let k = 0; k < 4; k++) { E.click(t0 + k, k === 0); run.t.push(setTimeout(() => { $('ph').textContent = 'Рахуй: ' + (k + 1); light(k); }, (0.3 + k) * 1000)); }
+      for (let k = 0; k < count; k++) { const t = start + k * beat; E.click(t, k % (4 * sub) === 0); run.t.push(setTimeout(() => { if ($('ph')) { $('ph').textContent = 'Грай!'; light(Math.floor(k / sub) % 4); } }, (t - ac.currentTime) * 1000)); }
+      E.listen({ onHit: t => { if (t > start - beat / 2) hits.push(t); } });
+      run.t.push(setTimeout(() => {
+        const r = C.rhythmReport(hits, start, beat, count); stop(); light(-1);
+        say(r.text, r.ok ? 'ok' : 'bad'); $('ph').textContent = r.ok ? 'Вийшло!' : 'Натисни «Старт» ще раз.';
+        if (r.ok) o.pass('ok');
+      }, (start + count * beat + 0.6 - ac.currentTime) * 1000));
+    };
+    const light = k => el.querySelectorAll('#bt i').forEach((x, j) => x.classList.toggle('on', j === k));
+    say(E.on ? 'Натисни «Старт».' : 'Щоб я перевірив, увімкни слух.', 'mut');
+    o.gate(false, 'Зіграй рівно, і кнопка «Далі» відкриється');
+    return stop;
+  }
+
+  // ---------- бій за схемою ----------
+  function pattern(el, s, o, tempo = 70) {
+    const want = s.pattern, names = s.names, slot = 60 / tempo / 2; let run = null;
+    el.innerHTML = `<p class="say">${s.text}</p>${micNote()}<div class="card" style="text-align:center"><p class="eyebrow">Темп ${tempo} · 8 долей · рахуй «раз-і-два-і…»</p>
+<div class="beats" id="bt">${names.map((n, k) => `<i class="${n ? '' : 'rest'}">${n || '·'}</i>`).join('')}</div><p class="mut" id="ph">Натисни «Послухати» або «Старт».</p></div>${fbHtml}
+<div class="row"><button id="demo" class="b2"><b>▶ Послухати бій</b><small>на акорді Em</small></button><button id="go" class="main big">Старт</button><span class="grow"></span>${selfBtn(o.pass).html}</div>
+<p class="unsure">Я чую, коли ти б'єш, але не чую, вниз чи вгору рухається рука. За напрямком стеж сам.</p>${hpNote}`;
+    selfBtn(o.pass).bind();
+    const light = k => el.querySelectorAll('#bt i').forEach((x, j) => x.classList.toggle('on', j === k));
+    const stop = () => { if (run) { run.forEach(clearTimeout); run = null; } E.listen(null); light(-1); if ($('go')) $('go').disabled = false; };
+    function bar(t0, playIt) {
+      for (let k = 0; k < 8; k++) {
+        const t = t0 + k * slot; if (k % 2 === 0) E.click(t, k === 0);
+        if (playIt && want.includes(k)) E.strumChord('Em', t);
+        run.push(setTimeout(() => light(k), (t - E.now) * 1000));
+      }
+    }
+    $('demo').onclick = () => { stop(); run = []; const t0 = E.audio.currentTime + 0.2; bar(t0, true); run.push(setTimeout(stop, (8 * slot + 0.5) * 1000)); };
+    $('go').onclick = () => {
+      if (!E.on) return say('Спершу увімкни слух: без нього я не почую удари.', 'bad');
+      stop(); run = []; $('go').disabled = true; const ac = E.audio, t0 = ac.currentTime + 0.3, start = t0 + 8 * slot, hits = [];
+      for (let k = 0; k < 4; k++) { E.click(t0 + k * 2 * slot, k === 0); run.push(setTimeout(() => { $('ph').textContent = 'Рахуй: ' + (k + 1); }, (0.3 + k * 2 * slot) * 1000)); }
+      run.push(setTimeout(() => { if ($('ph')) $('ph').textContent = 'Грай!'; }, (start - ac.currentTime) * 1000));
+      bar(start, false);
+      E.listen({ onHit: t => { if (t > start - slot / 2) hits.push(t); } });
+      run.push(setTimeout(() => {
+        const r = C.patternReport(hits, start, slot, want); stop();
+        say(r.text, r.ok ? 'ok' : 'bad'); $('ph').textContent = r.ok ? 'Вийшло!' : 'Натисни «Старт» ще раз.';
+        if (r.ok) o.pass('ok');
+      }, (start + 8 * slot + 0.5 - ac.currentTime) * 1000));
+    };
+    o.keys = { ' ': () => $('demo').click() };
+    say(E.on ? 'Спершу послухай, потім «Старт».' : 'Щоб я перевірив, увімкни слух.', 'mut');
+    o.gate(false, 'Зіграй бій, і кнопка «Далі» відкриється');
+    return stop;
+  }
+
+  // ---------- гра з гуртом (самооцінка) ----------
+  function band(el, s, o) {
+    const seq = s.band; let pl = null, timer = 0, n = 0, rounds = 0;
+    el.innerHTML = `<p class="say">${s.text}</p>
+<div class="grid"><div class="card" style="text-align:center"><p class="eyebrow">Зараз</p><div class="bigchord" id="bc">${seq[0]}</div><p class="mut" id="nx">далі ${seq[1 % seq.length]}</p><p class="mut" id="cnt"></p></div><div class="board" id="brd">${A.board(shape(seq[0]), null, true)}</div></div>
+<div class="row" style="margin-top:14px"><button id="go" class="main big">▶ Грати з гуртом</button><label class="row">Темп <input type="range" id="tp" min="50" max="110" value="64"> <b id="tv">64</b></label></div>
+<div class="note" id="ask" hidden><b>Як вийшло?</b> Під барабани я не можу надійно почути гітару, тому тут оцінюєш ти.<div class="row" style="margin-top:10px"><button id="yes" class="main">Грав без зупинок</button><button id="no">Ще збиваюсь</button></div></div>`;
+    $('tp').oninput = () => { $('tv').textContent = $('tp').value; };
+    const stopB = () => { clearInterval(timer); timer = 0; if (pl) pl.stop(); pl = null; E.mute(0.4); if ($('go')) $('go').textContent = '▶ Грати з гуртом'; };
+    $('go').onclick = () => {
+      if (pl) return stopB();
+      const ac = E.audio, B = window.Band, bpm = +$('tp').value, e8 = 60 / bpm / 2; pl = B.player(ac, 0.7); n = 0; rounds = 0;
+      let next = ac.currentTime + 0.15; $('go').textContent = '■ Зупинити';
+      timer = setInterval(() => {
+        while (next < ac.currentTime + 0.2) {
+          const a = B.at(n, seq, 'slow');
+          a.play.forEach(x => pl.hit(x, next, a.chord));
+          const at = n, when = next;
+          setTimeout(() => {
+            if (!$('bc')) return;
+            if (at < 8) { $('cnt').textContent = a.count ? 'Рахунок: ' + a.count : ''; return; }
+            if (a.e === 0) { $('bc').textContent = a.chord; $('nx').textContent = 'далі ' + a.next; $('brd').innerHTML = A.board(shape(a.chord), null, true); $('cnt').textContent = 'Такт ' + (a.bar + 1); if (a.bar > 0 && a.bar % seq.length === 0) { rounds++; if (rounds >= 2) $('ask').hidden = false; } }
+          }, Math.max(0, (when - ac.currentTime) * 1000));
+          n++; next += e8;
+        }
+      }, 50);
+    };
+    $('yes').onclick = () => { stopB(); o.pass('read'); };
+    $('no').onclick = () => { U.toast('Зменш темп повзунком і спробуй ще. Повільно і рівно - це нормально.'); };
+    o.gate(false, 'Зіграй з гуртом хоча б два кола, потім оціни себе');
+    return stopB;
+  }
+
+  // ---------- тюнер (і як крок уроку, і як окрема сторінка) ----------
+  function tuner(el, s, o) {
+    const P = window.Pac; let cur = 6;
+    el.innerHTML = `${s && s.text ? `<p class="say">${s.text}</p>` : ''}${micNote()}
+<div class="tun card"><div><div class="gauge"><svg viewBox="0 0 400 240" role="img" aria-label="Стрілка тюнера">
+<path d="M40 210A160 160 0 0 1 360 210" fill="none" stroke="var(--s3)" stroke-width="22" stroke-linecap="round"/>
+<path d="M183 52A160 160 0 0 1 217 52" fill="none" stroke="var(--ok)" stroke-width="22"/>
+${[-50, -25, 0, 25, 50].map(c => { const a = (c * 1.4 - 90) * Math.PI / 180; return `<text x="${200 + 190 * Math.cos(a)}" y="${210 + 190 * Math.sin(a) + 5}" text-anchor="middle" font-size="14" fill="var(--m)">${c > 0 ? '+' + c : c}</text>`; }).join('')}
+<g id="pin"><line x1="200" y1="210" x2="200" y2="62" stroke="var(--t)" stroke-width="5" stroke-linecap="round"/></g><circle cx="200" cy="210" r="12" fill="var(--t)"/></svg></div>
+<div class="tnote" id="tn"></div><p style="text-align:center" class="mut" id="ct">зіграй відкриту струну</p></div>
+<div><p class="eyebrow">Яку струну налаштовуєш</p><div class="sbtn" id="ss"></div><div class="pic"><svg viewBox="1440 840 420 230" style="max-width:420px" role="img" aria-label="Головка гітари: який кілочок крутити">${P.draw(true)}</svg></div>
+<p class="mut small" id="pegT"></p></div></div>${fbHtml}${o && o.pass ? '<div class="row"><span class="grow"></span><button id="selfB" class="ghost b2"><b>Налаштував іншим тюнером</b><small>позначу, що я цього не чув</small></button></div>' : ''}`;
+    const tuned = () => st.tuned[St.day()] || {};
+    function heads() {
+      for (let k = 1; k <= 6; k++) { const e = $('pg' + k); if (e) { e.setAttribute('fill', k === cur ? `var(--c${k})` : 'url(#pM)'); } const l = $('st' + k); if (l) l.setAttribute('stroke', k === cur ? `var(--c${k})` : k > 3 ? '#d9cfb8' : '#f1f4f5'); }
+      $('pegT').innerHTML = `Кілочок струни ${cur} підсвічено кольором. Крути потроху, по чверті оберту, і слухай.`;
+    }
+    function strings() {
+      $('ss').innerHTML = [6, 5, 4, 3, 2, 1].map(k => `<button data-s="${k}" class="${k === cur ? 'on' : ''} ${tuned()[k] ? 'ok' : ''}">${C.nameOf(C.OPEN[k])}<small>струна ${k}</small></button>`).join('');
+      $('ss').querySelectorAll('[data-s]').forEach(b => { b.onclick = () => { cur = +b.dataset.s; strings(); heads(); reset(); $('tn').textContent = C.nameOf(C.OPEN[cur]); say('Зіграй відкриту струну ' + cur + '.', 'mut'); }; });
+    }
+    const reset = () => { $('pin').style.transform = 'rotate(0deg)'; $('ct').textContent = 'зіграй відкриту струну'; el.querySelector('.tun').classList.remove('hit'); };
+    const setPin = c => { $('pin').style.transform = `rotate(${Math.max(-70, Math.min(70, c * 1.4))}deg)`; $('ct').textContent = Math.abs(c) > 300 ? 'дуже далеко' : (c > 0 ? '+' : '') + c + ' центів'; };
+    E.listen({ onTune(m) {
+      const a = C.tuneAdvice(m, cur); setPin(a.cents); el.querySelector('.tun').classList.toggle('hit', a.state === 'ok');
+      // Підказка, якщо, схоже, грає інша струна: тоді нічого не крутимо.
+      const other = [1, 2, 3, 4, 5, 6].find(k => k !== cur && Math.abs(m - C.OPEN[k]) < 0.3);
+      if (a.state !== 'ok' && other && Math.abs(m - C.OPEN[cur]) > 1.5) return say(`Схоже, звучить струна ${other}, а вибрано струну ${cur}. Нічого не крути: вибери струну ${other} або зіграй струну ${cur}.`, 'bad');
+      say(a.text, a.state === 'ok' ? 'ok' : 'bad');
+      if (a.state === 'ok' && !tuned()[cur]) {
+        (st.tuned[St.day()] = st.tuned[St.day()] || {})[cur] = 1; St.save(); strings();
+        const left = [6, 5, 4, 3, 2, 1].filter(k => !tuned()[k]);
+        if (!left.length) { say('Усі шість струн налаштовано! Можна грати.', 'ok'); if (o && o.pass) o.pass('ok'); }
+        else setTimeout(() => { if ($('ss') && tuned()[cur]) { cur = left[0]; strings(); heads(); reset(); $('tn').textContent = C.nameOf(C.OPEN[cur]); say('Тепер струна ' + cur + '.', 'mut'); } }, 1400);
+      }
+    } });
+    const left = [6, 5, 4, 3, 2, 1].filter(k => !tuned()[k]); cur = left[0] || 6;
+    strings(); heads(); $('tn').textContent = C.nameOf(C.OPEN[cur]);
+    say(E.on ? 'Зіграй відкриту струну ' + cur + ' і дай їй звучати.' : 'Увімкни слух угорі, щоб тюнер працював.', 'mut');
+    if ($('selfB')) $('selfB').onclick = () => o.pass('self');
+    if (o && o.gate) { o.gate(St.tunedToday(), 'Налаштуй усі 6 струн, і кнопка «Далі» відкриється'); if (St.tunedToday()) say('Сьогодні всі струни вже налаштовано. Можна перевірити ще раз або йти далі.', 'ok'); o.onNext = () => o.pass(St.tunedToday() ? 'ok' : 'self'); }
+    return () => E.listen(null);
+  }
+
+  // o: { pass(result), gate(open, why), onNext, keys }
+  function mount(el, s, o) {
+    const k = kindOf(s);
+    return ({ read, notes, strum, rhythm, pattern, band, tuner })[k](el, s, o);
+  }
+  window.Steps = { mount, kindOf, practical, shape, desc, FING, tuner, pattern };
+})();

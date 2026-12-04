@@ -1,0 +1,172 @@
+// Слух і голос програми. Звук лише слухаємо: підсилення тільки всередині програми, пристрій і Windows не змінюємо.
+(function () {
+  const C = window.Core, S = window.Song, St = window.Store, st = St.st;
+  let ac = null, stream = null, src = null, gain = null, an = null, an2 = null, buf = null, buf2 = null, session = 0;
+  let L = null, muteUntil = 0, onsetAt = 0, floor = 1, heardAt = 0, out = null, nodes = [];
+  let nt = { on: 0, cand: null, n: 0, used: null, mix: 0, track: false }, th = [], chordAt = 0;
+  const ag = { t: 0, end: 0, pk: 0 }, lv = { t: 0, end: 0, pk: 0, top: 0 };
+  const ui = { status() {}, level() {}, state() {}, devices() {} };
+  const tones = {};
+
+  const ctx = () => { if (!ac) ac = new AudioContext(); if (ac.state !== 'running') ac.resume(); return ac; };
+  const mute = sec => { if (ac) muteUntil = Math.max(muteUntil, ac.currentTime + sec); };
+
+  // ---------- голос програми: зразки звуку (струна змодельована, без записів) ----------
+  function pluck(m, t, vol) {
+    ctx();
+    if (!out) { const c = ac.createDynamicsCompressor(), lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5200; out = ac.createGain(); out.gain.value = st.vol; out.connect(lp); lp.connect(c); c.connect(ac.destination); }
+    if (!tones[m]) { const x = C.tone(C.freqOf(m), ac.sampleRate, 1.8); tones[m] = ac.createBuffer(1, x.length, ac.sampleRate); tones[m].copyToChannel(x, 0); }
+    const n = ac.createBufferSource(), g = ac.createGain(); n.buffer = tones[m]; g.gain.value = (vol || 0.25) * 1.6; n.connect(g); g.connect(out);
+    t = t || ac.currentTime + 0.03; n.start(t); nodes.push(n);
+    muteUntil = Math.max(muteUntil, t + 2.1); // програма не слухає сама себе
+  }
+  function playNotes(list, gap = 0.7, onEach) {
+    ctx(); quiet(); const t0 = ac.currentTime + 0.1;
+    list.forEach(([s, f], i) => { pluck(C.midiAt(s, f), t0 + i * gap, 0.22); if (onEach) timers.push(setTimeout(() => onEach(i), (0.1 + i * gap) * 1000)); });
+    if (onEach) timers.push(setTimeout(() => onEach(-1), (0.3 + list.length * gap) * 1000));
+  }
+  function strumChord(name, t) {
+    ctx(); t = t || ac.currentTime + 0.05;
+    window.Course.CH[name].forEach((f, i) => { if (f >= 0) pluck(C.midiAt(6 - i, f), t + i * 0.035, 0.14); });
+  }
+  function click(t, strong) {
+    ctx(); const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = strong ? 2000 : 1400;
+    g.gain.setValueAtTime(strong ? 0.22 : 0.14, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05); o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.06); nodes.push(o);
+  }
+  let timers = [];
+  function quiet() {
+    nodes.forEach(o => { try { o.stop(); } catch (e) {} }); nodes = []; timers.forEach(clearTimeout); timers = [];
+    if (ac) muteUntil = ac.currentTime + 0.15;
+  }
+  const setVol = v => { st.vol = v; St.save(); if (out) out.gain.value = v; };
+
+  // ---------- слух ----------
+  function stop(msg) {
+    session++; if (stream) stream.getTracks().forEach(t => t.stop()); if (src) src.disconnect();
+    stream = src = an = an2 = gain = null; ui.state(false); ui.level(0); ui.status(msg || 'Слух вимкнено: я тебе не чую', msg ? 'bad' : '');
+  }
+  async function start(id) {
+    stop(); const mine = session; ctx();
+    try {
+      const want = id || st.dev || undefined;
+      let s;
+      try { s = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: want ? { exact: want } : undefined, echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); }
+      catch (e) { if (want && e.name === 'OverconstrainedError') s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); else throw e; }
+      if (mine !== session) { s.getTracks().forEach(t => t.stop()); return false; }
+      s.getAudioTracks()[0].onended = () => { if (stream === s) stop('Вхід звуку від\'єднався. Перевір USB-кабель і натисни «Увімкнути слух».'); };
+      stream = s; src = ac.createMediaStreamSource(s);
+      an = ac.createAnalyser(); an.fftSize = 4096; buf = new Float32Array(4096);
+      an2 = ac.createAnalyser(); an2.fftSize = 16384; buf2 = new Float32Array(16384);
+      const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 70;
+      gain = ac.createGain(); gain.gain.value = st.boost === 'a' ? st.autoG : +st.boost;
+      src.connect(hp); hp.connect(gain); gain.connect(an); gain.connect(an2);
+      floor = 1; ui.state(true); ui.status('Я слухаю. Зіграй, і смужка рухатиметься', '');
+      const list = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
+      if (mine !== session) return false;
+      const cur = s.getAudioTracks()[0].getSettings().deviceId; st.dev = cur || ''; St.save();
+      ui.devices(list.map((d, i) => ({ id: d.deviceId, name: d.label || 'Вхід ' + (i + 1), on: d.deviceId === cur })));
+      return true;
+    } catch (e) {
+      stop(e.name === 'NotAllowedError' ? 'Слух не дозволено. Натисни «Увімкнути слух» і вибери «Так». Якщо не питає: Windows → Параметри → Конфіденційність → Мікрофон.' : 'Не знайшов вхід звуку або він зайнятий іншою програмою.');
+      return false;
+    }
+  }
+  const setBoost = b => { st.boost = b; St.save(); if (gain) gain.gain.value = b === 'a' ? st.autoG : +b; };
+
+  // точна висота для тюнера: середнє з кількох вимірів, без стрибків
+  function tuneHear() {
+    const q = C.listen(buf, ac.sampleRate); let f = q.f;
+    if (!f) { f = C.detect(buf, ac.sampleRate); if (!f || f >= 76) return null; }
+    const now = ac.currentTime, m = C.midiOf(f);
+    th = th.filter(x => now - x[0] < 0.45 && Math.abs(x[1] - m) < 1); th.push([now, m]);
+    if (th.length < 3) return null;
+    return th.map(x => x[1]).sort((a, b) => a - b)[th.length >> 1];
+  }
+
+  function levelHint(v, now) {
+    if (!lv.t && v > floor * 3 && v > 0.0003 && now - lv.end > 1) { lv.t = now; lv.pk = 0; lv.top = 0; }
+    if (!lv.t) return;
+    const g = gain.gain.value; let top = 0; for (let i = 0; i < buf.length; i++) top = Math.max(top, Math.abs(buf[i]));
+    lv.pk = Math.max(lv.pk, v); lv.top = Math.max(lv.top, top / g);
+    if (now - lv.t <= 0.6) return;
+    lv.t = 0; lv.end = now;
+    const loud = lv.top > 0.95, low = !loud && lv.pk < st.gate * 5 && (st.boost !== 'a' || g >= 39);
+    st.level = { day: St.day(), ok: !loud && !low, loud, low }; St.save();
+    ui.status(loud ? 'Занадто гучно, звук хрипить: поверни ручку GAIN на коробочці трохи вліво' : low ? 'Тихо: поверни ручку GAIN вправо або вибери вищу чутливість' : 'Гучність добра', loud || low ? 'bad' : 'ok', 5000);
+  }
+  function autoGain(v, now) {
+    if (!ag.t && v > floor * 3 && v > 0.0003 && now - ag.end > 0.6) { ag.t = now; ag.pk = v; return; }
+    if (!ag.t) return;
+    ag.pk = Math.max(ag.pk, v);
+    if (now - ag.t <= 0.6) return;
+    const g = gain.gain.value; let n = g;
+    if (ag.pk < st.gate * 5 && floor * 1.6 < 0.01) n = Math.min(40, g * 1.6); else if (ag.pk > 0.45) n = Math.max(1, g / 1.6);
+    if (n !== g) { gain.gain.value = n; st.autoG = n; St.save(); floor *= n / g; }
+    ag.t = 0; ag.end = now;
+  }
+
+  let secs = 0;
+  function tick() {
+    if (!an) return;
+    an.getFloatTimeDomainData(buf);
+    const v = C.rms(buf.subarray(buf.length - 1024)), now = ac.currentTime;
+    ui.level(v);
+    if (now >= muteUntil) { levelHint(v, now); if (st.boost === 'a') autoGain(v, now); }
+    const onset = now >= muteUntil && v > st.gate * 1.5 && v > floor * 1.6 && now - onsetAt > 0.15;
+    floor = v < floor ? v : floor + (v - floor) * 0.25;
+    if (onset) {
+      onsetAt = now; heardAt = Date.now(); th = []; nt = { on: now, cand: null, n: 0, used: null, mix: 0, track: false };
+      if (L && L.onHit) L.onHit(now);
+      if (L && L.onChord) chordAt = now + 0.45;
+    }
+    if (!L || now < muteUntil) return;
+    if (L.onChord) { if (chordAt && now >= chordAt) { chordAt = 0; an2.getFloatTimeDomainData(buf2); L.onChord(S.chroma(buf2, ac.sampleRate)); } return; }
+    if (L.onTune) { if (v >= st.gate) { const m = tuneHear(); if (m !== null) L.onTune(m); } return; }
+    if (!L.onNote) return;
+    if (v < st.gate) { nt.cand = null; nt.n = 0; return; }
+    const q = C.listen(buf, ac.sampleRate);
+    if (!q.f) { nt.n = 0; if (now - nt.on > 0.25 && ++nt.mix === 14 && nt.used === null && L.onUnsure) L.onUnsure(); return; }
+    nt.mix = 0;
+    const m = C.midiOf(q.f), near = Math.round(m);
+    if (nt.track && L.onTrack) L.onTrack(m);
+    if (near === nt.cand) nt.n++; else { nt.cand = near; nt.n = 1; }
+    if (nt.n < 4 || now - nt.on < 0.12 || near === nt.used) return;
+    if (L.onNote(m, near, nt.n, now - nt.on)) { nt.used = near; nt.track = true; }
+  }
+  setInterval(tick, 40);
+  // хвилини гри: рахуємо секунди, коли за останні 8 с чути струни
+  setInterval(() => { if (an && Date.now() - heardAt < 8000) { st.days[St.day()] = (st.days[St.day()] || 0) + 1; if (++secs % 10 === 0) St.save(); } }, 1000);
+
+  // Останні ~0.34 с звуку для «яка струна» (live.js).
+  function long() { an2.getFloatTimeDomainData(buf2); return buf2; }
+
+  // Записати себе: лише в пам'яті.
+  function recSelf(sec) {
+    return new Promise((ok, no) => {
+      if (!stream) return no(Error('Спершу увімкни слух.'));
+      const parts = []; let r; try { r = new MediaRecorder(stream); } catch (e) { return no(e); }
+      r.ondataavailable = e => parts.push(e.data); r.onstop = () => ok(new Blob(parts, { type: parts[0] && parts[0].type }));
+      r.start(); setTimeout(() => { try { r.stop(); } catch (e) {} }, sec * 1000);
+    });
+  }
+  // Сирий звук для перевірки (без підсилення програми).
+  function recordRaw(sec, onTick) {
+    return new Promise((ok, no) => {
+      if (!stream) return no(Error('Спершу увімкни слух.'));
+      const node = ac.createScriptProcessor(4096, 1, 1), z = ac.createGain(), parts = [], need = Math.round(sec * ac.sampleRate); let got = 0, me = session;
+      z.gain.value = 0; src.connect(node); node.connect(z); z.connect(ac.destination);
+      node.onaudioprocess = e => {
+        if (me !== session) { node.onaudioprocess = null; return no(Error('Слух вимкнувся під час запису.')); }
+        const d = e.inputBuffer.getChannelData(0); parts.push(new Float32Array(d)); got += d.length; if (onTick) onTick(got / ac.sampleRate);
+        if (got >= need) { node.onaudioprocess = null; try { src.disconnect(node); } catch (x) {} node.disconnect(); z.disconnect(); ok({ parts, rate: ac.sampleRate }); }
+      };
+    });
+  }
+
+  window.Ear = {
+    ui, start, stop, ctx, pluck, playNotes, strumChord, click, quiet, mute, setVol, setBoost, long, recSelf, recordRaw,
+    listen(x) { L = x || null; nt = { on: ac ? ac.currentTime : 0, cand: null, n: 0, used: null, mix: 0, track: false }; th = []; chordAt = 0; },
+    get on() { return !!an; }, get rate() { return ac ? ac.sampleRate : 48000; }, get now() { return ac ? ac.currentTime : 0; },
+    get audio() { return ctx(); }, timers: () => timers
+  };
+})();

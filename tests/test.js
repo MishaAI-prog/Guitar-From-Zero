@@ -1,4 +1,4 @@
-const C = require('./core.js'), assert = require('assert');
+const C = require('../engine/core.js'), assert = require('assert');
 // Синтетична струна зі слабкою основною частотою, як у мікрофоні ноутбука, і шумом.
 function pluck(f, rate) {
   const b = new Float32Array(4096), a = [0.35, 1, 0.7, 0.4, 0.25];
@@ -35,7 +35,7 @@ for (const rate of [44100, 48000]) for (let m = 40; m <= 86; m++) { const x = C.
 console.log('OK: слух і зразки');
 
 // Яка струна: E4 на струні 1 і E4 на струні 2, лад 5.
-const T = require('./string.js');
+const T = require('../engine/string.js');
 for (const [s, f] of [[1, 0], [2, 5], [3, 9], [2, 0], [3, 4]]) {
   const m = C.midiAt(s, f), f0 = C.freqOf(m), B = T.atFret(T.START[s], f), x = new Float32Array(16384);
   for (let h = 1; h < 20 && f0 * h < 8000; h++) for (let i = 0; i < x.length; i++) x[i] += 0.1 / h * Math.sin(2 * Math.PI * f0 * h * Math.sqrt(1 + B * h * h) * i / 48000 + h);
@@ -45,7 +45,7 @@ assert.strictEqual(T.guess(64, null, {}).best, null);
 console.log('OK: розпізнавання струни');
 
 // Повторення, гурт, запис.
-const V = require('./review.js'), BD = require('./band.js'), WV = require('./wav.js');
+const V = require('../engine/review.js'), BD = require('../engine/band.js'), WV = require('../engine/wav.js');
 const rep = {}; V.add(rep, 'a', 10); assert.deepStrictEqual(V.due(rep, ['a'], 10), []); assert.deepStrictEqual(V.due(rep, ['a', 'b'], 11), ['b', 'a']);
 assert.strictEqual(V.grade(rep, 'a', true, 11), 2); assert.strictEqual(V.grade(rep, 'a', true, 13), 4); assert.strictEqual(V.grade(rep, 'a', false, 17), 1); assert.strictEqual(rep.a.due, 18);
 assert.strictEqual(V.today(new Date(2026, 2, 30)) - V.today(new Date(2026, 2, 28)), 2); assert.strictEqual(V.limit(4), 2); assert.strictEqual(V.limit(20), 6);
