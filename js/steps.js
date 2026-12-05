@@ -25,8 +25,8 @@
   function read(el, s, o) {
     const [an, aa] = (s.art || '').split(':'), art = an && A.ART[an] ? A.ART[an](aa) : '';
     const mirror = an === 'self' ? MIRROR[aa] : MIRROR[an]; // self:x - без малюнка (він був у кроці перед цим), але з камерою
-    el.innerHTML = `<p class="say">${s.text}</p>${art ? `<div class="pic">${art}</div>` : ''}
-${s.check ? `<h3>Перевір себе</h3><p class="eyes">Цього я не бачу. Подивись у дзеркало або увімкни камеру й чесно постав галочки.</p><div class="checks">${s.check.map((t, i) => `<label class="chk"><input type="checkbox" id="ck${i}"> ${t}</label>`).join('')}</div>${mirror ? '<button id="mirB" class="b2"><b>Подивитися на себе в камеру</b><small>відео лишається тільки на екрані</small></button><div id="mirW"></div>' : ''}` : ''}`;
+    el.innerHTML = `<p class="say">${s.text}</p><div class="${art && s.check ? 'rdg' : ''}">${art ? `<div class="pic">${art}</div>` : ''}
+${s.check ? `<div><h3 style="margin-top:0">Перевір себе</h3><p class="eyes">Цього я не бачу. Подивись у дзеркало або увімкни камеру й чесно постав галочки.</p><div class="checks">${s.check.map((t, i) => `<label class="chk"><input type="checkbox" id="ck${i}"> ${t}</label>`).join('')}</div>${mirror ? '<button id="mirB" class="b2"><b>Подивитися на себе в камеру</b><small>відео лишається тільки на екрані</small></button><div id="mirW"></div>' : ''}</div>` : ''}</div>`;
     let mclean = null;
     const ready = () => !s.check || s.check.every((_, i) => $('ck' + i).checked);
     o.gate(ready(), s.check ? 'Постав усі галочки, і кнопка «Далі» відкриється' : '');
@@ -42,7 +42,7 @@ ${s.check ? `<h3>Перевір себе</h3><p class="eyes">Цього я не 
     let i = 0, err = 0, playing = false;
     el.innerHTML = `<p class="say">${s.text}</p>${micNote()}<div id="hud"></div>${fbHtml}
 <div class="row"><button id="demo" class="b2"><b>▶ Послухати зразок</b><small>як має звучати (пробіл)</small></button><button id="recB" class="b2"><b>● Записати себе</b><small>6 секунд, потім почуєш</small></button><button id="again" class="b2"><b>↺ Спочатку</b><small>з першої ноти</small></button><span class="grow"></span>${selfBtn(o.pass).html}</div>
-<div class="board" id="brd" style="margin-top:16px"></div><div class="scroll card" id="tb" style="margin-top:14px"></div>
+<div class="vis"><div class="board" id="brd"></div><div class="scroll card" id="tb"></div></div>
 <details class="card legend" style="margin-top:14px"${st.legendSeen ? '' : ' open'}><summary><b>Що значать цифри</b></summary><ul>
 <li><b>Внизу (табулатура):</b> кожна лінія - струна, літера ліворуч каже яка (<b>e</b> - найтонша, струна 1). Число на лінії - <b>лад</b>: <b>0</b> - відкрита струна, нічого не притискай; <b>1</b> - притисни струну біля 1-го ладу; <b>3</b> - біля 3-го. Читай зліва направо, жовтим - нота, яку граєш зараз.</li>
 <li><b>На грифі:</b> числа під грифом - номери ладів (лад - місце між металевими планками). Число в кружечку - яким пальцем притискати: 1 вказівний, 2 середній, 3 безіменний, 4 мізинець. <b>0</b> у кружечку - відкрита струна.</li>
@@ -62,7 +62,7 @@ ${s.check ? `<h3>Перевір себе</h3><p class="eyes">Цього я не 
     function finish() {
       E.listen(null); paint();
       const lim = R.limit(list.length);
-      if (err <= lim) { say(`Готово! Помилок: ${err}.`, 'ok'); o.pass('ok'); }
+      if (err <= lim) { say(`Готово! Помилок: ${err}.`, 'ok'); if (!st.legendSeen) { st.legendSeen = true; St.save(); } o.pass('ok'); }
       else { say(`Помилок ${err}, а можна не більше ${lim}. Зіграй ще раз повільніше: краще повільно й правильно.`, 'bad'); }
     }
     function listen() {

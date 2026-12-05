@@ -171,7 +171,10 @@
     if (L.onTune) { if (onsetAt && now - onsetAt < 8 && v >= Math.max(st.gate * 0.4, noise * 1.5)) { const m = tuneHear(); if (m !== null) L.onTune(m, L.auto && L.auto() ? tuneS : null); } else if (L.onQuiet) L.onQuiet(); return; }
     if (!L.onNote) return;
     if (v < gate) { nt.cand = null; nt.n = 0; return; }
-    const q = C.listen(buf, ac.sampleRate, L.expect ? L.expect() : null);
+    let q = C.listen(buf, ac.sampleRate, L.expect ? L.expect() : null);
+    // Тихий звук із шумом: якщо відомо, яку ноту чекаємо, перевіряємо точним слухом тюнера (смуга навколо ноти).
+    // Він повертає справжню висоту того, що звучить, тож чужа нота так само буде «не та», а не «правильно».
+    if (!q.f && L.expect && L.expect() !== null) { an3.getFloatTimeDomainData(buf3); const z = C.tunePitch(buf3.subarray(buf3.length - Math.round(ac.sampleRate * 0.2)), ac.sampleRate, L.expect()); if (z.f && z.clean > 0.85) q = { f: z.f }; }
     if (!q.f) { nt.n = 0; if (now - nt.on > 0.25 && ++nt.mix === 14 && nt.used === null && L.onUnsure) L.onUnsure(); return; }
     nt.mix = 0;
     const m = C.midiOf(q.f), near = Math.round(m);

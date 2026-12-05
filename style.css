@@ -232,3 +232,22 @@ body:not(.host) #quitB{display:none!important}
 .parts{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:8px 16px;margin:8px 0 12px}.parts dt{font-weight:700}.parts dd{margin:0}
 @media(max-width:600px){.parts{grid-template-columns:minmax(0,1fr)}.parts dd{margin-bottom:6px}}
 .legend summary{cursor:pointer;font-size:17px}.legend[open] summary{margin-bottom:6px}.legend ul{margin:0;padding-left:20px;display:grid;gap:6px;line-height:1.5}
+
+/* Урок на одному екрані: компактна шапка, плашка ноти, гриф і табулатура поруч (на широкому екрані) */
+.lhead{margin-bottom:6px}.lhead h2{font-size:clamp(26px,2.4vw,34px);margin:0 0 4px}.lhead .eyebrow{margin:0 0 6px}.lhead .mut{margin:0}
+.steps{margin:4px 0 12px}
+#stp.card{padding:18px 20px}
+.say{margin:0 0 10px;font-size:clamp(18px,1.5vw,21px)}
+.hud{padding:10px 18px;gap:14px}.hud .num{font-size:46px}.hud .nm{font-size:16px}.hud dd{font-size:21px}
+.dots{margin:8px 0}
+.fb{min-height:0;padding:9px 14px;font-size:16px;margin:8px 0}
+button.b2{padding:7px 14px}
+.vis{display:grid;gap:12px;margin-top:12px;align-items:start}
+.vis .card{padding:12px}
+@media (min-width:1150px){.vis{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)}.vis .board svg,.vis .scroll svg{min-width:0;width:100%}}
+.nav{margin-top:12px;padding-top:12px}
+.src{margin-top:10px}
+.pic svg,.pic img{max-height:56vh;display:block;margin:0 auto}
+@media (min-width:1150px){.rdg{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:22px;align-items:start}.rdg .pic{margin:0}.rdg .pic svg,.rdg .pic img{max-height:62vh}}
+@media (min-width:1150px){.rdg .pic svg,.rdg .pic img{max-height:48vh}.rdg .keys{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px;margin:8px 0 0;font-size:15px}}
+.nav{position:sticky;bottom:0;z-index:5;background:var(--bg);padding-bottom:12px;margin-bottom:-12px}
