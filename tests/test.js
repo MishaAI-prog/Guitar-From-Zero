@@ -98,3 +98,14 @@ console.log('OK: повторення, гурт, запис');
   assert.strictEqual(C.tuneAdvice(40.03, 6).state, 'ok'); assert.strictEqual(C.tuneAdvice(40.05, 6).state, 'high');
   console.log('OK: точний тюнер, найбільша помилка ' + worst.toFixed(2) + ' цента');
 }
+// «Авто» в тюнері: яку відкриту струну смикнули, навіть розстроєну і з тихим основним тоном.
+{
+  const mk = (f, amps) => { const n = 9600, x = new Float32Array(n); for (let i = 0; i < n; i++) amps.forEach((a, k) => { x[i] += a * Math.sin(2 * Math.PI * f * (k + 1) * Math.sqrt(1 + 1e-4 * (k + 1) * (k + 1)) * i / 48000 + k); }); return x; };
+  for (let s = 1; s <= 6; s++) for (const off of [-150, -40, 0, 30, 150]) for (const a of [[1, 0.8, 0.6, 0.4, 0.3], [0.05, 1, 0.1, 0.7, 0.08, 0.3]]) {
+    const w = C.whichString(mk(C.freqOf(C.OPEN[s] + off / 100), a), 48000, null);
+    assert(w && w.s === s, `авто: струна ${s} ${off} → ${w && w.s}`);
+  }
+  // між G і B лише 4 півтони: якщо вже налаштовуємо G, звук на 2 півтони вище за G лишається струною 3
+  assert.strictEqual(C.whichString(mk(C.freqOf(57), [1, 0.6, 0.4]), 48000, 3).s, 3);
+  console.log('OK: тюнер сам визначає струну');
+}

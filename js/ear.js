@@ -83,16 +83,19 @@
   // 1) Пропускаємо перші 0,3 с після удару: на початку струна звучить на кілька центів вище (сильніше натягнута від удару).
   // 2) YIN шукає ноту лише біля вибраної струни (останні 0,2 с), потім refine міряє сам основний тон на довшому шматку (до 0,5 с).
   // 3) Середнє (медіана) з кількох вимірів за 0,6 с, щоб стрілка не тремтіла.
-  let tuneAt = 0;
+  let tuneAt = 0, tuneS = null; // tuneS - струна, яку визначив «Авто»
   function tuneHear() {
     const want = L && L.expect ? L.expect() : null, now = ac.currentTime;
     if (want === null || now - tuneAt < 0.1) return null;
     const since = now - onsetAt; if (onsetAt && since < 0.3) return null;
     tuneAt = now; an3.getFloatTimeDomainData(buf3);
     const R = ac.sampleRate, take = sec => buf3.subarray(buf3.length - Math.min(buf3.length, Math.round(R * sec)));
-    const q = C.tunePitch(take(0.2), R, want);
+    let tgt = want, q;
+    // «Авто»: сам визначаю, яку струну смикнули
+    if (L.auto && L.auto()) { const w = C.whichString(take(0.2), R, want); if (w) { tgt = C.OPEN[w.s]; if (w.s !== tuneS) th = []; tuneS = w.s; q = { f: w.f }; } else return null; }
+    if (!q) { q = C.tunePitch(take(0.2), R, tgt); if (q.f && q.why === 'other' && Math.abs(C.midiOf(q.f) - tgt - 12) < 1.5) q = { f: q.f / 2 }; }
     let f = q.f;
-    if (f) f = C.refine(take(onsetAt ? Math.max(0.2, Math.min(0.5, since - 0.15)) : 0.5), R, q.why === 'other' && Math.abs(C.midiOf(f) - want - 12) < 1.5 ? f / 2 : f);
+    if (f) f = C.refine(take(onsetAt ? Math.max(0.2, Math.min(0.5, since - 0.15)) : 0.5), R, f);
     // зовсім не та нота (наприклад, вибрано струну 4, а звучить 6): слухаємо звичайним слухом, щоб підказати, яка це струна
     else { const z = C.listen(buf, R); if (!z.f) return null; f = z.f; }
     const m = C.midiOf(f);
@@ -139,7 +142,7 @@
     }
     if (!L || now < muteUntil) return;
     if (L.onChord) { if (chordAt && now >= chordAt) { chordAt = 0; an2.getFloatTimeDomainData(buf2); L.onChord(S.chroma(buf2, ac.sampleRate)); } return; }
-    if (L.onTune) { if (v >= st.gate) { const m = tuneHear(); if (m !== null) L.onTune(m); } return; }
+    if (L.onTune) { if (v >= st.gate) { const m = tuneHear(); if (m !== null) L.onTune(m, L.auto && L.auto() ? tuneS : null); } else if (L.onQuiet) L.onQuiet(); return; }
     if (!L.onNote) return;
     if (v < st.gate) { nt.cand = null; nt.n = 0; return; }
     const q = C.listen(buf, ac.sampleRate, L.expect ? L.expect() : null);

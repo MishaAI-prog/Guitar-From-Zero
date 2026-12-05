@@ -39,13 +39,13 @@
   // (de Cheveigné, Kawahara, 2002, так працюють звичайні тюнери). Тоді товста струна не може «стрибнути» на октаву.
   // Якщо той самий звук має ще коротший період (T/2, T/3, T/4), то грає вища струна: повертаємо її справжню висоту (why: 'other').
   // Повертає { f } або { f: null, why }.
-  function tunePitch(buf, rate, target) {
+  function tunePitch(buf, rate, target, wmax) {
     const k = Math.max(1, Math.floor(rate / 40000)), n = Math.floor(buf.length / k), x = new Float32Array(n), r = rate / k;
     let mean = 0;
     for (let i = 0; i < n; i++) { let a = 0; for (let j = 0; j < k; j++) a += buf[i * k + j]; mean += x[i] = a / k; }
     mean /= n; for (let i = 0; i < n; i++) x[i] -= mean;
     const T = r / freqOf(target), w = Math.pow(2, 6.5 / 12), lo = Math.max(2, Math.floor(T / w)), hi = Math.ceil(T * w);
-    const W = Math.min(4096, n - hi - 2);
+    const W = Math.min(wmax || 4096, n - hi - 2);
     if (W < hi * 2) return { f: null, why: 'short' };
     const d = new Float32Array(hi + 2); d[0] = 1; let sum = 0;
     for (let t = 1; t <= hi + 1; t++) { let s = 0; for (let i = 0; i < W; i++) { const q = x[i] - x[i + t]; s += q * q; } sum += s; d[t] = sum ? s * t / sum : 1; }
@@ -82,6 +82,30 @@
     else if (p3.a >= 0.1 * p2.a) { const a2 = p2.f / 2, a3 = p3.f / 3; f = a3 > a2 ? a2 - 0.8 * (a3 - a2) : a2; }
     else f = p2.f / 2;
     return Math.abs(1200 * Math.log2(f / f0)) < 15 ? f : f0; // якщо щось пішло не так, лишаємо висоту YIN
+  }
+
+  // Яку відкриту струну смикнули (для тюнера без вибору струни). Пробуємо кожну струну: шукаємо висоту біля її ноти
+  // і беремо ту, до чиєї ноти звук найближчий.
+  // Октава: якщо на половині частоти є хоч трохи звуку (f/2 і 3f/2), то це товста струна з тихим основним тоном,
+  // і грає нота на октаву нижча. Якщо там тиша, нота справжня.
+  // prefer - струна, яку вже налаштовуємо: її лишаємо, поки інша не стане ближчою на пів півтону (щоб не перескакувало).
+  function whichString(buf, rate, prefer) {
+    const N = buf.length, x = new Float64Array(N);
+    for (let i = 0; i < N; i++) x[i] = buf[i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / N));
+    const amp = f => { let top = 0; for (const c of [-0.004, 0, 0.004]) { const w = 2 * Math.PI * f * (1 + c) / rate, co = Math.cos(w), si = Math.sin(w); let re = 0, im = 0, cr = 1, ci = 0; for (let i = 0; i < N; i++) { re += x[i] * cr; im += x[i] * ci; const t = cr * co - ci * si; ci = cr * si + ci * co; cr = t; } top = Math.max(top, re * re + im * im); } return Math.sqrt(top); };
+    // для вибору струни досить грубішого звуку (≈20 тис. відліків на секунду): так у кілька разів швидше
+    const k = Math.max(1, Math.floor(rate / 20000)), dec = new Float32Array(Math.floor(N / k));
+    for (let i = 0; i < dec.length; i++) { let a = 0; for (let j = 0; j < k; j++) a += buf[i * k + j]; dec[i] = a / k; }
+    const lower = f => f / 2 >= 70 && (amp(f / 2) + amp(1.5 * f)) > 0.05 * amp(f);
+    let best = null;
+    for (let s = 1; s <= 6; s++) {
+      const q = tunePitch(dec, rate / k, OPEN[s], 1024); if (!q.f) continue;
+      let f = q.f;
+      if (lower(f)) f /= 2;
+      const m = midiOf(f), d = Math.abs(m - OPEN[s]) - (s === prefer ? 0.5 : 0);
+      if (!best || d < best.d) best = { s, d, f };
+    }
+    return best && best.d < 3 ? { s: best.s, f: best.f } : null;
   }
 
   function fft(re, im) {
@@ -212,6 +236,6 @@
     return err <= 80 ? { ok: true, text: 'Чудовий ритм!' } : { ok: false, text: `Усі удари є, але нерівно: ${err} мс. Зменш темп.` };
   }
 
-  const api = { fft, listen, tunePitch, refine, tone, patternReport, OPEN, freqOf, midiOf, nameOf, fullName, midiAt, rms, detect, judge, tuneAdvice, rhythmReport };
+  const api = { fft, listen, tunePitch, refine, whichString, tone, patternReport, OPEN, freqOf, midiOf, nameOf, fullName, midiAt, rms, detect, judge, tuneAdvice, rhythmReport };
   if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);

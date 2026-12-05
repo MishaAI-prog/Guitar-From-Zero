@@ -220,14 +220,17 @@ ${s.check ? `<h3>Перевір себе</h3><p class="eyes">Цього я не 
 
   // ---------- тюнер (і як крок уроку, і як окрема сторінка) ----------
   function tuner(el, s, o) {
-    const P = window.Pac; let cur = 6;
+    const P = window.Pac; let cur = 6, lastAt = 0, vel = 0, pos = 0, raf = 0;
+    const auto = () => st.tuneAuto;
     el.innerHTML = `${s && s.text ? `<p class="say">${s.text}</p>` : ''}${micNote()}
 <div class="tun card"><div><div class="gauge"><svg viewBox="0 0 400 240" role="img" aria-label="Стрілка тюнера">
 <path d="M40 210A160 160 0 0 1 360 210" fill="none" stroke="var(--s3)" stroke-width="22" stroke-linecap="round"/>
 <path d="M188 50A160 160 0 0 1 212 50" fill="none" stroke="var(--ok)" stroke-width="22"/>
 ${[-50, -25, 0, 25, 50].map(c => { const a = (c * 1.4 - 90) * Math.PI / 180; return `<text x="${200 + 190 * Math.cos(a)}" y="${210 + 190 * Math.sin(a) + 5}" text-anchor="middle" font-size="14" fill="var(--m)">${c > 0 ? '+' + c : c}</text>`; }).join('')}
 <g id="pin"><line x1="200" y1="210" x2="200" y2="62" stroke="var(--t)" stroke-width="5" stroke-linecap="round"/></g><circle cx="200" cy="210" r="12" fill="var(--t)"/></svg></div>
-<div class="tnote" id="tn"></div><p style="text-align:center" class="mut" id="ct">зіграй відкриту струну</p></div>
+<div class="tnote" id="tn"></div><p style="text-align:center" class="mut" id="ct">зіграй відкриту струну</p>
+<div class="strobe" id="sb" aria-hidden="true"><i></i></div>
+<p class="mut small strobeT"><span>← біжить: занизько</span><span>стоїть: готово</span><span>зависоко: біжить →</span></p></div>
 <div><p class="eyebrow">Яку струну налаштовуєш</p><div class="sbtn" id="ss"></div><div class="pic"><svg viewBox="1440 840 420 230" style="max-width:420px" role="img" aria-label="Головка гітари: який кілочок крутити">${P.draw(true)}</svg></div>
 <p class="mut small" id="pegT"></p></div></div>${fbHtml}${o && o.pass ? '<div class="row"><span class="grow"></span><button id="selfB" class="ghost b2"><b>Налаштував іншим тюнером</b><small>позначу, що я цього не чув</small></button></div>' : ''}`;
     const tuned = () => st.tuned[St.day()] || {};
@@ -235,33 +238,50 @@ ${[-50, -25, 0, 25, 50].map(c => { const a = (c * 1.4 - 90) * Math.PI / 180; ret
       for (let k = 1; k <= 6; k++) { const e = $('pg' + k); if (e) { e.setAttribute('fill', k === cur ? `var(--c${k})` : 'url(#pM)'); } const l = $('st' + k); if (l) l.setAttribute('stroke', k === cur ? `var(--c${k})` : k > 3 ? '#d9cfb8' : '#f1f4f5'); }
       $('pegT').innerHTML = `Кілочок струни ${cur} підсвічено кольором. Крути потроху, по чверті оберту, і слухай.`;
     }
+    const pick = k => { cur = k; strings(); heads(); $('tn').textContent = C.nameOf(C.OPEN[cur]); };
+    const hello = () => say(auto() ? 'Смикни будь-яку відкриту струну і дай їй звучати. Я сам визначу, яка це струна.' : 'Зіграй відкриту струну ' + cur + '.', 'mut');
     function strings() {
-      $('ss').innerHTML = [6, 5, 4, 3, 2, 1].map(k => `<button data-s="${k}" class="${k === cur ? 'on' : ''} ${tuned()[k] ? 'ok' : ''}">${C.nameOf(C.OPEN[k])}<small>струна ${k}</small></button>`).join('');
-      $('ss').querySelectorAll('[data-s]').forEach(b => { b.onclick = () => { cur = +b.dataset.s; strings(); heads(); reset(); $('tn').textContent = C.nameOf(C.OPEN[cur]); say('Зіграй відкриту струну ' + cur + '.', 'mut'); }; });
+      $('ss').innerHTML = `<button data-s="0" class="${auto() ? 'on' : ''}">Авто<small>сам визначу</small></button>` +
+        [6, 5, 4, 3, 2, 1].map(k => `<button data-s="${k}" class="${k === cur ? (auto() ? 'cur' : 'on') : ''} ${tuned()[k] ? 'ok' : ''}">${C.nameOf(C.OPEN[k])}<small>струна ${k}</small></button>`).join('');
+      $('ss').querySelectorAll('[data-s]').forEach(b => { b.onclick = () => {
+        const k = +b.dataset.s; st.tuneAuto = !k; St.save(); // вибрав струну сам - «Авто» вимикається; натиснув «Авто» - вмикається
+        pick(k || cur); reset(); hello();
+      }; });
     }
-    const reset = () => { $('pin').style.transform = 'rotate(0deg)'; $('ct').textContent = 'зіграй відкриту струну'; el.querySelector('.tun').classList.remove('hit'); };
+    const reset = () => { $('pin').style.transform = 'rotate(0deg)'; $('ct').textContent = 'зіграй відкриту струну'; el.querySelector('.tun').classList.remove('hit'); vel = 0; };
     const setPin = c => { $('pin').style.transform = `rotate(${Math.max(-70, Math.min(70, c * 1.4))}deg)`; $('ct').textContent = Math.abs(c) > 300 ? 'дуже далеко' : (c > 0 ? '+' : '') + c + ' центів'; };
-    E.listen({ expect: () => C.OPEN[cur], onTune(m) {
+    // Смужка, що біжить: чим далі від потрібної ноти, тим швидше. Стоїть - налаштовано.
+    function strobe() {
+      const sb = $('sb'); if (!sb) return;
+      const live = performance.now() - lastAt < 700; sb.classList.toggle('live', live);
+      if (live) { pos += vel; sb.firstChild.style.transform = `translateX(${(pos % 40 + 40) % 40 - 40}px)`; }
+      raf = requestAnimationFrame(strobe);
+    }
+    raf = requestAnimationFrame(strobe);
+    E.listen({ expect: () => C.OPEN[cur], auto, onQuiet() {}, onTune(m, sAuto) {
+      if (auto() && sAuto && sAuto !== cur) pick(sAuto);
       // Товста струна іноді чутна на октаву вище. Для налаштування це та сама нота, центи ті самі.
       if (Math.abs(m - C.OPEN[cur] - 12) < 1.5) m -= 12;
       const a = C.tuneAdvice(m, cur); setPin(a.cents); el.querySelector('.tun').classList.toggle('hit', a.state === 'ok');
-      // Підказка, якщо, схоже, грає інша струна: тоді нічого не крутимо.
-      const other = [1, 2, 3, 4, 5, 6].find(k => k !== cur && (Math.abs(m - C.OPEN[k]) < 0.3 || Math.abs(m - 12 - C.OPEN[k]) < 0.3)); // товста струна буває чутна октавою вище
-      if (a.state !== 'ok' && other && Math.abs(m - C.OPEN[cur]) > 1.5) return say(`Схоже, звучить струна ${other}, а вибрано струну ${cur}. Нічого не крути: вибери струну ${other} або зіграй струну ${cur}.`, 'bad');
-      say(a.text, a.state === 'ok' ? 'ok' : 'bad');
+      lastAt = performance.now(); vel = a.state === 'ok' ? 0 : Math.max(-6, Math.min(6, a.cents * 0.12)) || 0;
+      // Підказка, якщо, схоже, грає інша струна: тоді нічого не крутимо (лише коли струну вибрано вручну).
+      const other = !auto() && [1, 2, 3, 4, 5, 6].find(k => k !== cur && (Math.abs(m - C.OPEN[k]) < 0.3 || Math.abs(m - 12 - C.OPEN[k]) < 0.3)); // товста струна буває чутна октавою вище
+      if (a.state !== 'ok' && other && Math.abs(m - C.OPEN[cur]) > 1.5) return say(`Схоже, звучить струна ${other}, а вибрано струну ${cur}. Нічого не крути: вибери струну ${other} або натисни «Авто».`, 'bad');
+      const rest = () => [6, 5, 4, 3, 2, 1].filter(k => !tuned()[k] && k !== cur);
+      say((auto() ? `<b>Струна ${cur} (${C.nameOf(C.OPEN[cur])}).</b> ` : '') + a.text + (auto() && a.state === 'ok' && rest().length ? ` Ще лишилось: ${rest().map(k => 'струна ' + k).join(', ')}. Смикни наступну.` : ''), a.state === 'ok' ? 'ok' : 'bad');
       if (a.state === 'ok' && !tuned()[cur]) {
         (st.tuned[St.day()] = st.tuned[St.day()] || {})[cur] = 1; St.save(); strings();
         const left = [6, 5, 4, 3, 2, 1].filter(k => !tuned()[k]);
         if (!left.length) { say('Усі шість струн налаштовано! Можна грати.', 'ok'); if (o && o.pass) o.pass('ok'); }
-        else setTimeout(() => { if ($('ss') && tuned()[cur]) { cur = left[0]; strings(); heads(); reset(); $('tn').textContent = C.nameOf(C.OPEN[cur]); say('Тепер струна ' + cur + '.', 'mut'); } }, 1400);
+        else if (!auto()) setTimeout(() => { if ($('ss') && tuned()[cur] && !auto()) { pick(left[0]); reset(); say('Тепер струна ' + cur + '.', 'mut'); } }, 1400);
       }
     } });
     const left = [6, 5, 4, 3, 2, 1].filter(k => !tuned()[k]); cur = left[0] || 6;
-    strings(); heads(); $('tn').textContent = C.nameOf(C.OPEN[cur]);
-    say(E.on ? 'Зіграй відкриту струну ' + cur + ' і дай їй звучати.' : 'Увімкни слух угорі, щоб тюнер працював.', 'mut');
+    pick(cur);
+    if (E.on) hello(); else say('Увімкни слух угорі, щоб тюнер працював.', 'mut');
     if ($('selfB')) $('selfB').onclick = () => o.pass('self');
     if (o && o.gate) { o.gate(St.tunedToday(), 'Налаштуй усі 6 струн, і кнопка «Далі» відкриється'); if (St.tunedToday()) say('Сьогодні всі струни вже налаштовано. Можна перевірити ще раз або йти далі.', 'ok'); o.onNext = () => o.pass(St.tunedToday() ? 'ok' : 'self'); }
-    return () => E.listen(null);
+    return () => { cancelAnimationFrame(raf); E.listen(null); };
   }
 
   // o: { pass(result), gate(open, why), onNext, keys }
