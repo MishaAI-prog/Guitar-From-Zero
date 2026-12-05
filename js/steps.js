@@ -23,8 +23,8 @@
 
   // ---------- читання ----------
   function read(el, s, o) {
-    const art = s.art && A.ART[s.art] ? A.ART[s.art]() : '';
-    const mirror = MIRROR[s.art];
+    const [an, aa] = (s.art || '').split(':'), art = an && A.ART[an] ? A.ART[an](aa) : '';
+    const mirror = an === 'self' ? MIRROR[aa] : MIRROR[an]; // self:x - без малюнка (він був у кроці перед цим), але з камерою
     el.innerHTML = `<p class="say">${s.text}</p>${art ? `<div class="pic">${art}</div>` : ''}
 ${s.check ? `<h3>Перевір себе</h3><p class="eyes">Цього я не бачу. Подивись у дзеркало або увімкни камеру й чесно постав галочки.</p><div class="checks">${s.check.map((t, i) => `<label class="chk"><input type="checkbox" id="ck${i}"> ${t}</label>`).join('')}</div>${mirror ? '<button id="mirB" class="b2"><b>Подивитися на себе в камеру</b><small>відео лишається тільки на екрані</small></button><div id="mirW"></div>' : ''}` : ''}`;
     let mclean = null;

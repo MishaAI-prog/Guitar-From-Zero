@@ -44,10 +44,12 @@ class Guitar : Form {
             string data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GuitarFromZero");
             string root = Path.GetFullPath(Path.Combine(Application.StartupPath, ".."));
             if (!File.Exists(Path.Combine(root, "index.html"))) throw new Exception("Поруч немає файлу index.html. Не забирай теку program з теки програми.");
-            await web.EnsureCoreWebView2Async(await CoreWebView2Environment.CreateAsync(null, data, null));
+            // Вікно не «пливе»: без пружинного прокручування і без жесту «назад» на тачпаді.
+            var opt = new CoreWebView2EnvironmentOptions("--disable-features=ElasticOverscroll,OverscrollHistoryNavigation");
+            await web.EnsureCoreWebView2Async(await CoreWebView2Environment.CreateAsync(null, data, opt));
             CoreWebView2 c = web.CoreWebView2;
             c.SetVirtualHostNameToFolderMapping(Host, root, CoreWebView2HostResourceAccessKind.Deny);
-            c.Settings.AreDevToolsEnabled = false; c.Settings.AreDefaultContextMenusEnabled = false; c.Settings.IsStatusBarEnabled = false;
+            c.Settings.IsSwipeNavigationEnabled = false; c.Settings.IsPinchZoomEnabled = false; c.Settings.AreDevToolsEnabled = false; c.Settings.AreDefaultContextMenusEnabled = false; c.Settings.IsStatusBarEnabled = false;
             c.Settings.IsPasswordAutosaveEnabled = false; c.Settings.IsGeneralAutofillEnabled = false; c.Settings.AreHostObjectsAllowed = false;
             // мікрофон і камеру питаємо звичайним запитом, решту забороняємо
             c.PermissionRequested += (s, v) => {
