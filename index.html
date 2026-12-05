@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <!-- Програма нічого не надсилає й не завантажує з інтернету. Посилання на джерела відкриваються лише за твоїм кліком. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: blob:; media-src blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
-<title>Гітара з нуля</title><link rel="stylesheet" href="style.css?v=13"></head><body>
+<title>Гітара з нуля</title><link rel="stylesheet" href="style.css?v=15"></head><body>
 <aside>
   <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3C32 3 38 9 36 17 34 26 25 37 20 37S6 26 4 17C2 9 8 3 20 3Z" fill="#f0b54f"/><path d="M14 10v18M20 9v22M26 10v18" stroke="#141413" stroke-width="2.4"/></svg><h1>Гітара з нуля<small>Yamaha Pacifica 012</small></h1></div>
   <nav>
@@ -31,6 +31,24 @@
 <main id="main"></main>
 <dialog id="help" aria-labelledby="hT">
   <h2 id="hT">Як користуватися</h2>
+  <p class="eyebrow">З чого почати, якщо ти тут уперше</p>
+  <ol class="howto">
+    <li><div><b>Підключи гітару.</b> Кабель від гітари - у вхід 1 коробочки UMC202HD, коробочку - USB-кабелем у комп'ютер.<br><span class="mut">Покроково: «Моя гітара → Підключення». Там же про ручку GAIN.</span></div></li>
+    <li><div><b>Увімкни слух угорі</b> і смикни струну.<br><span class="mut">Смужка гучності має рухатись. Якщо ні - вибери UMC202HD у списку вгорі, біля смужки звуку.</span></div></li>
+    <li><div><b>Перевір, чи програма тебе правильно чує:</b> «Моя гітара → Перевірка слуху».<br><span class="mut">Зіграєш 6 відкритих струн. Без цього я можу помилятися.</span></div></li>
+    <li><div><b>Налаштуй гітару:</b> «Тюнер і метроном».<br><span class="mut">Там є пояснення «Як користуватися тюнером».</span></div></li>
+    <li><div><b>Далі щодня:</b> «Сьогодні» → «Почати заняття».</div></li>
+  </ol>
+  <p class="eyebrow">Що є в меню</p>
+  <dl class="parts">
+    <dt>Сьогодні</dt><dd>Заняття на 15 хвилин: налаштування, розминка, повторення, новий урок. Головна кнопка.</dd>
+    <dt>Курс</dt><dd>Усі 33 уроки по порядку. Можна повернутись до пройденого.</dd>
+    <dt>Гра</dt><dd>«Ноти летять»: нота чекає на лінії, поки ти її не зіграєш. Рівні з уроків.</dd>
+    <dt>Тюнер і метроном</dt><dd>Налаштувати струни, тримати темп, акорди, гра з гуртом.</dd>
+    <dt>Моя гітара</dt><dd>Підключення, що я чую зараз, перевірка слуху, запис звуку для перевірки.</dd>
+    <dt>Мої пісні</dt><dd>Додати свою пісню (табулатура, MIDI або запис) і вчити її.</dd>
+  </dl>
+  <p class="eyebrow">Як працювати з програмою</p>
   <ol class="howto">
     <li><div><b>Щодня відкривай «Сьогодні» і натискай «Почати заняття».</b><br><span class="mut">Програма сама веде: налаштування, розминка, повторення, новий урок.</span></div></li>
     <li><div><b>Увімкни слух угорі.</b><br><span class="mut">Програма тільки слухає. Ні гітару, ні звукову коробочку, ні Windows вона не змінює.</span></div></li>
@@ -39,12 +57,12 @@
     <li><div><b>Якщо програма не впевнена, вона так і каже.</b><br><span class="mut">Тоді це не рахується ні як правильно, ні як помилка. Зіграй ще раз чіткіше.</span></div></li>
   </ol>
   <p class="mut small">Клавіші: пробіл — послухати зразок, Enter — далі, F11 — на весь екран.</p>
-  <div class="row"><button class="main" id="helpX" autofocus>Зрозуміло</button></div>
+  <div class="row"><button class="main" id="helpX">Зрозуміло</button></div>
 </dialog>
 <div id="toast" role="status" hidden></div>
-<script src="engine/core.js?v=13"></script><script src="js/course.js?v=13"></script><script src="engine/song.js?v=13"></script><script src="engine/string.js?v=13"></script>
-<script src="engine/review.js?v=13"></script><script src="engine/band.js?v=13"></script><script src="engine/wav.js?v=13"></script>
-<script src="art/pacifica.js?v=13"></script><script src="art/art.js?v=13"></script><script src="art/hands.js?v=13"></script><script src="art/thumb.js?v=13"></script><script src="art/live.js?v=13"></script><script src="art/mirror.js?v=13"></script>
-<script src="js/store.js?v=13"></script><script src="js/ear.js?v=13"></script><script src="js/ui.js?v=13"></script><script src="js/steps.js?v=13"></script>
-<script src="js/screens.js?v=13"></script><script src="js/guitar.js?v=13"></script><script src="js/songs.js?v=13"></script><script src="js/game.js?v=13"></script><script src="js/app.js?v=13"></script>
+<script src="engine/core.js?v=15"></script><script src="js/course.js?v=15"></script><script src="engine/song.js?v=15"></script><script src="engine/string.js?v=15"></script>
+<script src="engine/review.js?v=15"></script><script src="engine/band.js?v=15"></script><script src="engine/wav.js?v=15"></script>
+<script src="art/pacifica.js?v=15"></script><script src="art/art.js?v=15"></script><script src="art/hands.js?v=15"></script><script src="art/thumb.js?v=15"></script><script src="art/live.js?v=15"></script><script src="art/mirror.js?v=15"></script>
+<script src="js/store.js?v=15"></script><script src="js/ear.js?v=15"></script><script src="js/ui.js?v=15"></script><script src="js/steps.js?v=15"></script>
+<script src="js/screens.js?v=15"></script><script src="js/guitar.js?v=15"></script><script src="js/songs.js?v=15"></script><script src="js/game.js?v=15"></script><script src="js/app.js?v=15"></script>
 </body></html>

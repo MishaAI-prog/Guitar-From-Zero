@@ -19,7 +19,7 @@
   $('themeB').onclick = () => { st.theme = st.theme === 'dark' ? 'light' : 'dark'; St.save(); look(); };
   look();
   // довідка
-  $('helpB').onclick = () => $('help').showModal();
+  $('helpB').onclick = () => { $('help').showModal(); $('help').scrollTop = 0; }; // відкривати з початку, а не там, де кнопка «Зрозуміло»
   $('helpX').onclick = () => $('help').close();
   $('help').addEventListener('close', () => { if (!st.seen) { st.seen = true; St.save(); } });
   // повний екран: у вікні програми це робить сама програма (F11), у браузері - звичайний повний екран

@@ -198,7 +198,7 @@ main>*{animation:in .4s cubic-bezier(.2,.8,.2,1) backwards}main>:nth-child(2){an
 /* фінал */
 .fin{text-align:center;padding:6vh 0}.fin svg{width:130px;margin-bottom:20px}
 .fin path{stroke-dasharray:100;animation:dr .7s .15s backwards}@keyframes dr{from{stroke-dashoffset:100}}
-dialog{border:0;border-radius:24px;padding:28px;max-width:min(640px,94vw);background:var(--s1);color:var(--t);box-shadow:var(--sh2)}
+dialog{border:0;border-radius:24px;padding:28px;max-width:min(640px,94vw);max-height:90vh;overflow:auto;overscroll-behavior:contain;background:var(--s1);color:var(--t);box-shadow:var(--sh2)}
 dialog::backdrop{background:#0008}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--t);color:var(--bg);padding:12px 20px;border-radius:14px;z-index:20;max-width:min(560px,92vw);box-shadow:var(--sh2)}
 .fs-only{display:none}body.host .fs-only{display:inline-flex}
@@ -227,3 +227,7 @@ dialog::backdrop{background:#0008}
 .gover .mut{color:#d8cbb8}
 #quitB.warn{background:var(--bad);color:#fff}#quitB.warn svg{stroke:#fff}
 body:not(.host) #quitB{display:none!important}
+
+.guide{margin-top:14px}.guide summary{cursor:pointer;font-weight:700;font-size:17px}.guide[open] summary{margin-bottom:10px}
+.parts{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:8px 16px;margin:8px 0 12px}.parts dt{font-weight:700}.parts dd{margin:0}
+@media(max-width:600px){.parts{grid-template-columns:minmax(0,1fr)}.parts dd{margin-bottom:6px}}
