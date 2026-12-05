@@ -68,7 +68,7 @@ class Guitar : Form {
                 v.ResultFilePath = Path.Combine(dir, name);
             };
             c.NewWindowRequested += (s, v) => { v.Handled = true; Out(v.Uri, v.IsUserInitiated); };
-            c.WebMessageReceived += (s, v) => { if (Ours(v.Source) && v.TryGetWebMessageAsString() == "full") Full(!full); };
+            c.WebMessageReceived += (s, v) => { if (!Ours(v.Source)) return; string m = v.TryGetWebMessageAsString(); if (m == "full") Full(!full); else if (m == "quit") Close(); };
             c.NavigationCompleted += (s, v) => c.PostWebMessageAsString(full ? "full-on" : "full-off");
             c.Navigate(Home);
         } catch (Exception x) { MessageBox.Show(this, x.Message, "Не вдалося запустити", MessageBoxButtons.OK, MessageBoxIcon.Error); Close(); }
