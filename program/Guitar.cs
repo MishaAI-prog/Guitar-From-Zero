@@ -4,7 +4,10 @@ using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.IO.Compression;
+using System.Net;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
@@ -73,7 +76,50 @@ class Guitar : Form {
             c.WebMessageReceived += (s, v) => { if (!Ours(v.Source)) return; string m = v.TryGetWebMessageAsString(); if (m == "full") Full(!full); else if (m == "quit") Close(); };
             c.NavigationCompleted += (s, v) => c.PostWebMessageAsString(full ? "full-on" : "full-off");
             c.Navigate(Home);
+            // оновлення шукаємо у фоні, щоб вікно відкривалося одразу; програмі кажемо, коли нова версія вже лежить на місці
+            bool upd = await Task.Run(() => { try { return Update(root); } catch (Exception) { return false; } });
+            if (upd) c.PostWebMessageAsString("updated");
         } catch (Exception x) { MessageBox.Show(this, x.Message, "Не вдалося запустити", MessageBoxButtons.OK, MessageBoxIcon.Error); Close(); }
+    }
+
+    // ---------- Автооновлення ----------
+    // Під час запуску питаємо GitHub, чи є новіша версія. Якщо є: завантажуємо архів, перевіряємо, що це справді програма,
+    // і замінюємо лише файли програми в її теці. Прогрес (у %LOCALAPPDATA%) не чіпаємо, Windows і налаштування не змінюємо.
+    // Без інтернету просто нічого не відбувається. Копію з теки .git (робоча копія розробника) не оновлюємо.
+    const string Repo = "MishaAI-prog/Guitar-From-Zero";
+    static string Get(string url, string accept) {
+        var r = (HttpWebRequest)WebRequest.Create(url); r.UserAgent = "GuitarFromZero-Updater"; r.Accept = accept; r.Timeout = 8000; r.ReadWriteTimeout = 15000;
+        using (var w = r.GetResponse()) using (var sr = new StreamReader(w.GetResponseStream())) return sr.ReadToEnd().Trim();
+    }
+    static bool Same(string a, string b) { byte[] x = File.ReadAllBytes(a), y = File.ReadAllBytes(b); if (x.Length != y.Length) return false; for (int i = 0; i < x.Length; i++) if (x[i] != y[i]) return false; return true; }
+    static bool Update(string root) {
+        if (Directory.Exists(Path.Combine(root, ".git"))) return false;
+        foreach (string old in Directory.GetFiles(root, "*.old", SearchOption.AllDirectories)) try { File.Delete(old); } catch (Exception) { }
+        ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072; // TLS 1.2
+        string sha = Get("https://api.github.com/repos/" + Repo + "/commits/main", "application/vnd.github.sha");
+        if (sha.Length != 40) return false;
+        string verFile = Path.Combine(root, "version.txt");
+        if (File.Exists(verFile) && File.ReadAllText(verFile).Trim() == sha) return false;
+        string tmp = Path.Combine(Path.GetTempPath(), "GuitarFromZero-update"), zip = tmp + ".zip";
+        if (Directory.Exists(tmp)) Directory.Delete(tmp, true);
+        var r = (HttpWebRequest)WebRequest.Create("https://codeload.github.com/" + Repo + "/zip/" + sha); r.UserAgent = "GuitarFromZero-Updater"; r.Timeout = 15000; r.ReadWriteTimeout = 60000;
+        using (var w = r.GetResponse()) using (var f = File.Create(zip)) w.GetResponseStream().CopyTo(f);
+        ZipFile.ExtractToDirectory(zip, tmp); File.Delete(zip);
+        string[] dirs = Directory.GetDirectories(tmp); if (dirs.Length != 1) return false;
+        string src = dirs[0];
+        if (!File.Exists(Path.Combine(src, "index.html")) || !File.Exists(Path.Combine(src, "program", "Guitar.exe"))) return false; // це не наша програма
+        foreach (string f in Directory.GetFiles(src, "*", SearchOption.AllDirectories)) {
+            string rel = f.Substring(src.Length + 1), dst = Path.Combine(root, rel);
+            Directory.CreateDirectory(Path.GetDirectoryName(dst));
+            if (File.Exists(dst)) {
+                if (new FileInfo(dst).Length == new FileInfo(f).Length && Same(dst, f)) continue;
+                try { File.Copy(f, dst, true); }
+                catch (IOException) { string old = dst + ".old"; if (File.Exists(old)) File.Delete(old); File.Move(dst, old); File.Copy(f, dst); } // файл зайнятий (сама програма): відкладаємо старий, кладемо новий
+            } else File.Copy(f, dst);
+        }
+        Directory.Delete(tmp, true);
+        File.WriteAllText(verFile, sha);
+        return true;
     }
 
     static void Out(string u, bool byUser) {

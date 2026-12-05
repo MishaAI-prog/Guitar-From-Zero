@@ -24,7 +24,9 @@
   $('help').addEventListener('close', () => { if (!st.seen) { st.seen = true; St.save(); } });
   // повний екран: у вікні програми це робить сама програма (F11), у браузері - звичайний повний екран
   const host = window.chrome && window.chrome.webview;
-  if (host) { document.body.classList.add('host'); host.addEventListener('message', e => { $('fullB').lastElementChild.textContent = e.data === 'full-on' ? 'Вийти з повного екрана (F11)' : 'На весь екран (F11)'; }); }
+  if (host) { document.body.classList.add('host'); host.addEventListener('message', e => {
+    if (e.data === 'updated') return U.toast('Програму оновлено до нової версії. Вона запрацює, коли перезапустиш програму (або натисни F5).', 12000);
+    $('fullB').lastElementChild.textContent = e.data === 'full-on' ? 'Вийти з повного екрана (F11)' : 'На весь екран (F11)'; }); }
   $('fullB').onclick = () => { if (host) host.postMessage('full'); else if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); };
   // Вихід: перше натискання питає, друге закриває програму (прогрес уже збережено).
   let quitT = 0;
