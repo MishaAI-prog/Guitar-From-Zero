@@ -58,6 +58,32 @@
     return { f: r / p, clean: 1 - d[b] };
   }
 
+  // Точна висота основного тону для тюнера. YIN дає висоту «в середньому» по всіх обертонах, а в струни обертони
+  // трохи розтягнуті, тому він показує на 1-3 центи вище. Тут міряємо самі обертони дуже точно (спектр у потрібній
+  // точці, без сітки) і беремо основний тон. Якщо він надто тихий (товста струна через звукознімач), рахуємо його
+  // з 2-го і 3-го обертонів з поправкою на розтяг: f_h = h·f·(1 + B·h²/2).
+  function refine(buf, rate, f0) {
+    const k = Math.max(1, Math.floor(rate / 40000)), N = Math.floor(buf.length / k), x = new Float64Array(N);
+    rate /= k; // висока частота дискретизації нічого не додає, лише навантаження: усереднюємо по k відліків
+    for (let i = 0; i < N; i++) { let a = 0; for (let j = 0; j < k; j++) a += buf[i * k + j]; x[i] = a / k * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / N)); }
+    const mag = f => { const w = 2 * Math.PI * f / rate, c = Math.cos(w), s = Math.sin(w); let re = 0, im = 0, cr = 1, ci = 0;
+      for (let i = 0; i < N; i++) { re += x[i] * cr; im -= x[i] * ci; const t = cr * c - ci * s; ci = cr * s + ci * c; cr = t; } return re * re + im * im; };
+    const peak = fc => {
+      const step = rate / N / 4; let b = fc, bm = -1;
+      for (let f = fc * 0.99; f <= fc * 1.012; f += step) { const m = mag(f); if (m > bm) { bm = m; b = f; } }
+      let lo = b - step, hi = b + step; const g = 0.618;
+      let p = hi - g * (hi - lo), q = lo + g * (hi - lo), mp = mag(p), mq = mag(q);
+      for (let k = 0; k < 22; k++) { if (mp > mq) { hi = q; q = p; mq = mp; p = hi - g * (hi - lo); mp = mag(p); } else { lo = p; p = q; mp = mq; q = lo + g * (hi - lo); mq = mag(q); } }
+      return { f: (lo + hi) / 2, a: Math.sqrt(Math.max(bm, mp, mq)) };
+    };
+    const p1 = peak(f0), p2 = peak(2 * f0), p3 = peak(3 * f0);
+    let f;
+    if (p1.a >= 0.15 * Math.max(p2.a, p3.a)) f = p1.f;
+    else if (p3.a >= 0.1 * p2.a) { const a2 = p2.f / 2, a3 = p3.f / 3; f = a3 > a2 ? a2 - 0.8 * (a3 - a2) : a2; }
+    else f = p2.f / 2;
+    return Math.abs(1200 * Math.log2(f / f0)) < 15 ? f : f0; // якщо щось пішло не так, лишаємо висоту YIN
+  }
+
   function fft(re, im) {
     const n = re.length;
     for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; } }
@@ -150,8 +176,8 @@
   }
 
   function tuneAdvice(midi, s) {
-    const c = Math.round((midi - OPEN[s]) * 100);
-    if (Math.abs(c) <= 5) return { cents: c, state: 'ok', text: 'Готово! Не крути більше.' };
+    const c = Math.round((midi - OPEN[s]) * 100); // «Готово» в межах ±3 центів: вухо різниці вже не чує
+    if (Math.abs(c) <= 3) return { cents: c, state: 'ok', text: 'Готово! Не крути більше.' };
     if (Math.abs(c) > 300) return { cents: c, state: 'stop', text: 'СТОП, нічого не крути! Звук надто далекий від потрібного. Перевір, чи граєш саме цю струну, і зіграй ще раз. Якщо так само - спитай людину, яка вміє налаштовувати.' };
     return { cents: c, state: c < 0 ? 'low' : 'high', text: c < 0
       ? 'Занизько: потроху НАТЯГУЙ струну, по чверті оберту. Звук має ставати вищим. Якщо стає нижчим - крути в інший бік.'
@@ -186,6 +212,6 @@
     return err <= 80 ? { ok: true, text: 'Чудовий ритм!' } : { ok: false, text: `Усі удари є, але нерівно: ${err} мс. Зменш темп.` };
   }
 
-  const api = { fft, listen, tunePitch, tone, patternReport, OPEN, freqOf, midiOf, nameOf, fullName, midiAt, rms, detect, judge, tuneAdvice, rhythmReport };
+  const api = { fft, listen, tunePitch, refine, tone, patternReport, OPEN, freqOf, midiOf, nameOf, fullName, midiAt, rms, detect, judge, tuneAdvice, rhythmReport };
   if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);

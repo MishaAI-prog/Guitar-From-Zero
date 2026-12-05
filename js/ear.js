@@ -57,7 +57,7 @@
       stream = s; src = ac.createMediaStreamSource(s);
       an = ac.createAnalyser(); an.fftSize = 4096; buf = new Float32Array(4096);
       an2 = ac.createAnalyser(); an2.fftSize = 16384; buf2 = new Float32Array(16384);
-      an3 = ac.createAnalyser(); an3.fftSize = 16384; buf3 = new Float32Array(16384); // довгий шматок звуку для тюнера
+      an3 = ac.createAnalyser(); an3.fftSize = 32768; buf3 = new Float32Array(32768); // довгий шматок звуку для тюнера
       const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 50; // нижче за найтовщу струну (82 Гц), щоб не глушити її
       gain = ac.createGain(); gain.gain.value = st.boost === 'a' ? st.autoG : +st.boost;
       src.connect(hp); hp.connect(gain); gain.connect(an); gain.connect(an2); gain.connect(an3);
@@ -79,18 +79,24 @@
   }
   const setBoost = b => { st.boost = b; St.save(); if (gain) gain.gain.value = b === 'a' ? st.autoG : +b; };
 
-  // точна висота для тюнера: шукаємо лише біля ноти вибраної струни, середнє з кількох вимірів, без стрибків
+  // Точна висота для тюнера.
+  // 1) Пропускаємо перші 0,3 с після удару: на початку струна звучить на кілька центів вище (сильніше натягнута від удару).
+  // 2) YIN шукає ноту лише біля вибраної струни (останні 0,2 с), потім refine міряє сам основний тон на довшому шматку (до 0,5 с).
+  // 3) Середнє (медіана) з кількох вимірів за 0,6 с, щоб стрілка не тремтіла.
   let tuneAt = 0;
   function tuneHear() {
-    const want = L && L.expect ? L.expect() : null; if (want === null || ac.currentTime - tuneAt < 0.05) return null;
-    tuneAt = ac.currentTime; an3.getFloatTimeDomainData(buf3); // 20 вимірів на секунду досить, менше навантаження
-    // беремо останні ~0,2 с: новий звук, а не хвіст попереднього
-    const q = C.tunePitch(buf3.subarray(buf3.length - Math.min(buf3.length, Math.round(ac.sampleRate * 0.2))), ac.sampleRate, want);
+    const want = L && L.expect ? L.expect() : null, now = ac.currentTime;
+    if (want === null || now - tuneAt < 0.1) return null;
+    const since = now - onsetAt; if (onsetAt && since < 0.3) return null;
+    tuneAt = now; an3.getFloatTimeDomainData(buf3);
+    const R = ac.sampleRate, take = sec => buf3.subarray(buf3.length - Math.min(buf3.length, Math.round(R * sec)));
+    const q = C.tunePitch(take(0.2), R, want);
     let f = q.f;
+    if (f) f = C.refine(take(onsetAt ? Math.max(0.2, Math.min(0.5, since - 0.15)) : 0.5), R, q.why === 'other' && Math.abs(C.midiOf(f) - want - 12) < 1.5 ? f / 2 : f);
     // зовсім не та нота (наприклад, вибрано струну 4, а звучить 6): слухаємо звичайним слухом, щоб підказати, яка це струна
-    if (!f) { const z = C.listen(buf, ac.sampleRate); if (!z.f) return null; f = z.f; }
-    const now = ac.currentTime, m = C.midiOf(f);
-    th = th.filter(x => now - x[0] < 0.45 && Math.abs(x[1] - m) < 1); th.push([now, m]);
+    else { const z = C.listen(buf, R); if (!z.f) return null; f = z.f; }
+    const m = C.midiOf(f);
+    th = th.filter(x => now - x[0] < 0.6 && Math.abs(x[1] - m) < 1); th.push([now, m]);
     if (th.length < 3) return null;
     return th.map(x => x[1]).sort((a, b) => a - b)[th.length >> 1];
   }

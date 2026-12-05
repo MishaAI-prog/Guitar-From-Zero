@@ -84,3 +84,17 @@ console.log('OK: повторення, гурт, запис');
   assert.strictEqual(C.tunePitch(new Float32Array(9600).map(() => Math.random() - 0.5), 48000, 40).f, null);
   console.log('OK: тюнер (4 частоти дискретизації, 6 струн, точність 3 центи і краще)');
 }
+// Точний тюнер: основний тон струни з розтягнутими обертонами, зокрема коли сам основний тон майже не чути.
+{
+  const TS = require('../engine/string.js'), shapes = [[1, 0.8, 0.6, 0.4, 0.3], [0.05, 1, 0.1, 0.7, 0.08, 0.3], [0.2, 1, 0.5, 0.6, 0.3, 0.2, 0.1]];
+  let worst = 0;
+  for (const rate of [44100, 48000, 192000]) for (let s = 1; s <= 6; s++) for (const off of [-40, -7, 0, 3, 18]) for (const a of shapes) {
+    const m = C.OPEN[s], f = C.freqOf(m) * Math.pow(2, off / 1200), B = TS.START[s] * 1.5, n = Math.min(32768, rate * 0.5 | 0), x = new Float32Array(n); let r = 5;
+    for (let i = 0; i < n; i++) { a.forEach((A, k) => { const h = k + 1; x[i] += A * Math.exp(-i / rate * (1 + h * 0.6)) * Math.sin(2 * Math.PI * f * h * Math.sqrt(1 + B * h * h) * i / rate + k); }); r = r * 16807 % 2147483647; x[i] += 0.01 * (r / 1073741824 - 1); }
+    const q = C.tunePitch(x.subarray(n - Math.min(n, rate * 0.2 | 0)), rate, m), fr = C.refine(x, rate, q.why === 'other' ? q.f / 2 : q.f);
+    worst = Math.max(worst, Math.abs(1200 * Math.log2(fr / f)));
+  }
+  assert(worst < 1, 'точний тюнер: ' + worst.toFixed(2));
+  assert.strictEqual(C.tuneAdvice(40.03, 6).state, 'ok'); assert.strictEqual(C.tuneAdvice(40.05, 6).state, 'high');
+  console.log('OK: точний тюнер, найбільша помилка ' + worst.toFixed(2) + ' цента');
+}

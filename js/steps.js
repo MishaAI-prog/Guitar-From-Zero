@@ -224,7 +224,7 @@ ${s.check ? `<h3>Перевір себе</h3><p class="eyes">Цього я не 
     el.innerHTML = `${s && s.text ? `<p class="say">${s.text}</p>` : ''}${micNote()}
 <div class="tun card"><div><div class="gauge"><svg viewBox="0 0 400 240" role="img" aria-label="Стрілка тюнера">
 <path d="M40 210A160 160 0 0 1 360 210" fill="none" stroke="var(--s3)" stroke-width="22" stroke-linecap="round"/>
-<path d="M183 52A160 160 0 0 1 217 52" fill="none" stroke="var(--ok)" stroke-width="22"/>
+<path d="M188 50A160 160 0 0 1 212 50" fill="none" stroke="var(--ok)" stroke-width="22"/>
 ${[-50, -25, 0, 25, 50].map(c => { const a = (c * 1.4 - 90) * Math.PI / 180; return `<text x="${200 + 190 * Math.cos(a)}" y="${210 + 190 * Math.sin(a) + 5}" text-anchor="middle" font-size="14" fill="var(--m)">${c > 0 ? '+' + c : c}</text>`; }).join('')}
 <g id="pin"><line x1="200" y1="210" x2="200" y2="62" stroke="var(--t)" stroke-width="5" stroke-linecap="round"/></g><circle cx="200" cy="210" r="12" fill="var(--t)"/></svg></div>
 <div class="tnote" id="tn"></div><p style="text-align:center" class="mut" id="ct">зіграй відкриту струну</p></div>
