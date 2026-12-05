@@ -2,13 +2,17 @@
 (function () {
   const C = window.Core, S = window.Song, St = window.Store, st = St.st;
   let ac = null, stream = null, src = null, mono = null, chs = [], useCh = 0, gain = null, an = null, an2 = null, an3 = null, buf = null, buf2 = null, buf3 = null, session = 0;
-  let L = null, muteUntil = 0, onsetAt = 0, floor = 1, heardAt = 0, out = null, nodes = [];
+  let L = null, muteUntil = 0, onsetAt = 0, floor = 1, noise = 1, heardAt = 0, out = null, nodes = [];
   let nt = { on: 0, cand: null, n: 0, used: null, mix: 0, track: false }, th = [], chordAt = 0;
   const ag = { t: 0, end: 0, pk: 0 }, lv = { t: 0, end: 0, pk: 0, top: 0 };
   const ui = { status() {}, level() {}, state() {}, devices() {} };
   const tones = {};
 
-  const ctx = () => { if (!ac) ac = new AudioContext(); if (ac.state !== 'running') ac.resume(); return ac; };
+  // Куди грати звук програми: вибір лише для програми (Windows не змінюємо). '' - як у Windows.
+  const applyOut = () => { if (ac && ac.setSinkId) ac.setSinkId(st.out || '').catch(() => { if (st.out) { st.out = ''; St.save(); ac.setSinkId('').catch(() => {}); } }); };
+  const ctx = () => { if (!ac) { ac = new AudioContext(); if (st.out) applyOut(); } if (ac.state !== 'running') ac.resume(); return ac; };
+  const setOut = id => { st.out = id || ''; St.save(); ctx(); applyOut(); };
+  const outputs = async () => (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audiooutput' && d.deviceId !== 'communications');
   const mute = sec => { if (ac) muteUntil = Math.max(muteUntil, ac.currentTime + sec); };
 
   // ---------- голос програми: зразки звуку (струна змодельована, без записів) ----------
@@ -58,14 +62,14 @@
       // У UMC202HD два входи, а гітара лише в одному. Якщо змішати обидва канали, звук стає вдвічі тихішим,
       // тому слухаємо той канал, де справді гучніше (зазвичай вхід 1).
       const sp = ac.createChannelSplitter(2); src.connect(sp); mono = ac.createGain(); useCh = 0;
-      chs = [0, 1].map(i => { const a = ac.createAnalyser(), g = ac.createGain(); a.fftSize = 1024; g.gain.value = i ? 0 : 1; sp.connect(a, i); sp.connect(g, i); g.connect(mono); return { a, g, b: new Float32Array(1024), e: 0 }; });
+      chs = [0, 1].map(i => { const a = ac.createAnalyser(), g = ac.createGain(); a.fftSize = 1024; g.gain.value = i ? 0 : 1; sp.connect(a, i); sp.connect(g, i); g.connect(mono); return { a, g, b: new Float32Array(1024), e: 0, n: 1 }; });
       an = ac.createAnalyser(); an.fftSize = 4096; buf = new Float32Array(4096);
       an2 = ac.createAnalyser(); an2.fftSize = 16384; buf2 = new Float32Array(16384);
       an3 = ac.createAnalyser(); an3.fftSize = 32768; buf3 = new Float32Array(32768); // довгий шматок звуку для тюнера
       const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 50; // нижче за найтовщу струну (82 Гц), щоб не глушити її
       gain = ac.createGain(); gain.gain.value = st.boost === 'a' ? st.autoG : +st.boost;
       mono.connect(hp); hp.connect(gain); gain.connect(an); gain.connect(an2); gain.connect(an3);
-      floor = 1; ui.state(true); ui.status('Я слухаю. Зіграй, і смужка рухатиметься', '');
+      floor = 1; noise = 1; ui.state(true); ui.status('Я слухаю. Зіграй, і смужка рухатиметься', '');
       const list = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
       if (mine !== session) return false;
       const cur = s.getAudioTracks()[0].getSettings().deviceId;
@@ -126,14 +130,15 @@
     if (now - ag.t <= 0.6) return;
     const g = gain.gain.value; let n = g;
     if (ag.pk < st.gate * 5 && floor * 1.6 < 0.01) n = Math.min(40, g * 1.6); else if (ag.pk > 0.45) n = Math.max(1, g / 1.6);
-    if (n !== g) { gain.gain.value = n; st.autoG = n; St.save(); floor *= n / g; }
+    if (n !== g) { gain.gain.value = n; st.autoG = n; St.save(); floor *= n / g; noise *= n / g; }
     ag.t = 0; ag.end = now;
   }
 
   // Який канал гучніший (за останні ~0,5 с). Перемикаємо, коли інший гучніший на третину: так не скаче туди-сюди.
   function pickCh() {
     if (chs.length < 2) return;
-    chs.forEach(c => { c.a.getFloatTimeDomainData(c.b); c.e = c.e * 0.92 + C.rms(c.b) * 0.08; });
+    // n - шум цього каналу в тиші: падає одразу, росте повільно; повна цифрова тиша не рахується
+    chs.forEach(c => { c.a.getFloatTimeDomainData(c.b); const r = C.rms(c.b); c.e = c.e * 0.92 + r * 0.08; if (r > 1e-6) c.n = r < c.n ? r : c.n * 1.003; });
     const o = 1 - useCh;
     if (chs[o].e > 1.3 * chs[useCh].e && chs[o].e > 1e-5) { useCh = o; chs.forEach((c, i) => { c.g.gain.value = i === o ? 1 : 0; }); }
   }
@@ -146,7 +151,11 @@
     const v = C.rms(buf.subarray(buf.length - 1024)), now = ac.currentTime;
     ui.level(v);
     if (now >= muteUntil) { levelHint(v, now); if (st.boost === 'a') autoGain(v, now); }
-    const onset = now >= muteUntil && v > st.gate * 1.5 && v > floor * 1.6 && now - onsetAt > 0.15;
+    // рівень шуму в тиші: падає одразу, росте повільно (≈8% за секунду). Звук нижче за шум×2 - це не гра, а шум.
+    if (v > 1e-6) noise = v < noise ? v : noise * 1.003; // повна тиша (звук ще не пішов) - це не шум кімнати
+    if (chs.length) noise = chs[useCh].n * gain.gain.value; // шум саме того каналу, який слухаємо
+    const gate = Math.max(st.gate, noise * 2);
+    const onset = now >= muteUntil && v > gate * 1.5 && v > floor * 1.6 && now - onsetAt > 0.15;
     floor = v < floor ? v : floor + (v - floor) * 0.25;
     if (onset) {
       onsetAt = now; heardAt = Date.now(); th = []; nt = { on: now, cand: null, n: 0, used: null, mix: 0, track: false };
@@ -156,9 +165,10 @@
     if (!L || now < muteUntil) return;
     if (L.onChord) { if (chordAt && now >= chordAt) { chordAt = 0; an2.getFloatTimeDomainData(buf2); L.onChord(S.chroma(buf2, ac.sampleRate)); } return; }
     // тюнеру досить тихішого звуку: шум він відсіює сам (смуга навколо струни + перевірка, що звук рівний)
-    if (L.onTune) { if (v >= st.gate * 0.4) { const m = tuneHear(); if (m !== null) L.onTune(m, L.auto && L.auto() ? tuneS : null); } else if (L.onQuiet) L.onQuiet(); return; }
+    // Тюнер слухає лише після удару по струні (різкий стрибок звуку) і поки вона звучить: рівний гул мережі удару не має.
+    if (L.onTune) { if (onsetAt && now - onsetAt < 8 && v >= Math.max(st.gate * 0.4, noise * 1.5)) { const m = tuneHear(); if (m !== null) L.onTune(m, L.auto && L.auto() ? tuneS : null); } else if (L.onQuiet) L.onQuiet(); return; }
     if (!L.onNote) return;
-    if (v < st.gate) { nt.cand = null; nt.n = 0; return; }
+    if (v < gate) { nt.cand = null; nt.n = 0; return; }
     const q = C.listen(buf, ac.sampleRate, L.expect ? L.expect() : null);
     if (!q.f) { nt.n = 0; if (now - nt.on > 0.25 && ++nt.mix === 14 && nt.used === null && L.onUnsure) L.onUnsure(); return; }
     nt.mix = 0;
@@ -199,7 +209,7 @@
   }
 
   window.Ear = {
-    ui, start, stop, ctx, pluck, playNotes, strumChord, click, quiet, mute, setVol, setBoost, long, recSelf, recordRaw,
+    ui, start, stop, ctx, setOut, outputs, pluck, playNotes, strumChord, click, quiet, mute, setVol, setBoost, long, recSelf, recordRaw,
     listen(x) { L = x || null; nt = { on: ac ? ac.currentTime : 0, cand: null, n: 0, used: null, mix: 0, track: false }; th = []; chordAt = 0; },
     get on() { return !!an; }, get rate() { return ac ? ac.sampleRate : 48000; }, get now() { return ac ? ac.currentTime : 0; },
     get audio() { return ctx(); }, timers: () => timers

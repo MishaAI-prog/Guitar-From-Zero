@@ -96,7 +96,9 @@
     };
     const p1 = peak(f0), p2 = peak(2 * f0), p3 = peak(3 * f0);
     let f;
-    if (p1.a >= 0.15 * Math.max(p2.a, p3.a)) f = p1.f;
+    // основний тон поруч із гулом мережі (50, 100, 150 Гц): гул зсуває вимір, тоді рахуємо за 2-м і 3-м обертонами
+    const hum = f0 < 175 && Math.abs(f0 - 50 * Math.round(f0 / 50)) < 7 && p2.a > 0.3 * p1.a;
+    if (!hum && p1.a >= 0.15 * Math.max(p2.a, p3.a)) f = p1.f;
     else if (p3.a >= 0.1 * p2.a) { const a2 = p2.f / 2, a3 = p3.f / 3; f = a3 > a2 ? a2 - 0.8 * (a3 - a2) : a2; }
     else f = p2.f / 2;
     return Math.abs(1200 * Math.log2(f / f0)) < 15 ? f : strict ? null : f0; // якщо щось пішло не так, лишаємо висоту YIN

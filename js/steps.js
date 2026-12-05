@@ -42,7 +42,12 @@ ${s.check ? `<h3>Перевір себе</h3><p class="eyes">Цього я не 
     let i = 0, err = 0, playing = false;
     el.innerHTML = `<p class="say">${s.text}</p>${micNote()}<div id="hud"></div>${fbHtml}
 <div class="row"><button id="demo" class="b2"><b>▶ Послухати зразок</b><small>як має звучати (пробіл)</small></button><button id="recB" class="b2"><b>● Записати себе</b><small>6 секунд, потім почуєш</small></button><button id="again" class="b2"><b>↺ Спочатку</b><small>з першої ноти</small></button><span class="grow"></span>${selfBtn(o.pass).html}</div>
-<div class="board" id="brd" style="margin-top:16px"></div><div class="scroll card" id="tb" style="margin-top:14px"></div>`;
+<div class="board" id="brd" style="margin-top:16px"></div><div class="scroll card" id="tb" style="margin-top:14px"></div>
+<details class="card legend" style="margin-top:14px"${st.legendSeen ? '' : ' open'}><summary><b>Що значать цифри</b></summary><ul>
+<li><b>Внизу (табулатура):</b> кожна лінія - струна, літера ліворуч каже яка (<b>e</b> - найтонша, струна 1). Число на лінії - <b>лад</b>: <b>0</b> - відкрита струна, нічого не притискай; <b>1</b> - притисни струну біля 1-го ладу; <b>3</b> - біля 3-го. Читай зліва направо, жовтим - нота, яку граєш зараз.</li>
+<li><b>На грифі:</b> числа під грифом - номери ладів (лад - місце між металевими планками). Число в кружечку - яким пальцем притискати: 1 вказівний, 2 середній, 3 безіменний, 4 мізинець. <b>0</b> у кружечку - відкрита струна.</li>
+<li><b>Ліворуч на грифі:</b> номер і назва струни (1 E - найтонша, 6 E - найтовща).</li></ul></details>`;
+    el.querySelector('.legend').ontoggle = e => { if (!e.target.open && !st.legendSeen) { st.legendSeen = true; St.save(); } };
     selfBtn(o.pass).bind();
     function paint(hl) {
       const c = list[i];

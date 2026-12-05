@@ -231,3 +231,4 @@ body:not(.host) #quitB{display:none!important}
 .guide{margin-top:14px}.guide summary{cursor:pointer;font-weight:700;font-size:17px}.guide[open] summary{margin-bottom:10px}
 .parts{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:8px 16px;margin:8px 0 12px}.parts dt{font-weight:700}.parts dd{margin:0}
 @media(max-width:600px){.parts{grid-template-columns:minmax(0,1fr)}.parts dd{margin-bottom:6px}}
+.legend summary{cursor:pointer;font-size:17px}.legend[open] summary{margin-bottom:6px}.legend ul{margin:0;padding-left:20px;display:grid;gap:6px;line-height:1.5}
