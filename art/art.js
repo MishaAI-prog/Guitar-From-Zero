@@ -1,9 +1,22 @@
 (function () {
   const C = window.Core, svg = (w, h, b, l) => `<svg viewBox="0 0 ${w} ${h}" style="width:100%;max-width:${w}px" role="img" aria-label="${l}">${b}</svg>`;
   const tx = (x, y, t, o = '') => `<text x="${x}" y="${y}" fill="var(--t)" font-size="16" ${o}>${t}</text>`;
+  // Підпис-вказівка, видима на будь-якому фоні (і на білій пластині, і на чорному корпусі):
+  // жовте кільце навколо самої деталі, жовта лінія з темним обідком і підпис на темній плашці.
+  // (x, y) - центр плашки, (a, b) - деталь, r - розмір кільця.
+  const call = list => {
+    const L = [], R = [], T = [];
+    for (const [x, y, s, a, b, fs = 44, r = fs * 0.6] of list) {
+      const w = s.length * fs * 0.56 + fs, h = fs * 1.4;
+      L.push(`<line x1="${x}" y1="${y}" x2="${a}" y2="${b}" stroke="#11161a" stroke-width="${fs / 4.5}" stroke-linecap="round"/><line x1="${x}" y1="${y}" x2="${a}" y2="${b}" stroke="#ffc63f" stroke-width="${fs / 11}" stroke-linecap="round"/>`);
+      R.push(`<circle cx="${a}" cy="${b}" r="${r}" fill="none" stroke="#11161a" stroke-width="${fs / 4.5}"/><circle cx="${a}" cy="${b}" r="${r}" fill="none" stroke="#ffc63f" stroke-width="${fs / 11}"/>`);
+      T.push(`<rect x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" rx="${h / 2}" fill="#11161a" stroke="#ffc63f" stroke-width="${fs / 14}"/><text x="${x}" y="${y + fs * 0.35}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="#fff">${s}</text>`);
+    }
+    return L.join('') + R.join('') + T.join('');
+  };
   const SC = [0, '#f7a1d0', '#b9a8ff', '#72c8ff', '#62e0b1', '#ffd35c', '#ff8a70'];
   const ART = {
-    guitar: plain => plain === 'parts' || plain === 'strings' || plain === 'notes' || plain === 'ctrl' ? gview(plain) : `<svg viewBox="${plain ? window.Pac.VB : '205 560 1640 760'}" style="width:100%;max-width:1100px" role="img" aria-label="Твоя Yamaha Pacifica 012">${window.Pac.draw()}${plain ? '' : [[430, 640, 'бридж', 435, 890], [650, 600, 'звукознімачі', 650, 890], [1120, 840, 'гриф і лади', 1120, 925], [1690, 800, 'кілочки', 1690, 895], [1690, 1130, 'головка', 1690, 1020], [760, 1280, 'перемикач', 540, 1108], [300, 1290, 'гучність і тембр', 437, 1135]].map(([x, y, s, a, b]) => `<line x1="${x}" y1="${y < 900 ? y + 14 : y - 40}" x2="${a}" y2="${b}" stroke="var(--t)" stroke-width="3"/><circle cx="${a}" cy="${b}" r="8" fill="var(--t)"/><text x="${x}" y="${y}" text-anchor="middle" font-size="44" font-weight="600" fill="var(--t)">${s}</text>`).join('')}</svg>`,
+    guitar: plain => plain === 'parts' || plain === 'strings' || plain === 'notes' || plain === 'ctrl' ? gview(plain) : `<svg viewBox="${plain ? window.Pac.VB : '205 560 1640 760'}" style="width:100%;max-width:1100px" role="img" aria-label="Твоя Yamaha Pacifica 012">${window.Pac.draw()}${plain ? '' : call([[400, 640, 'бридж', 435, 920, 40, 40], [700, 620, 'звукознімачі', 565, 912, 40, 92], [1120, 800, 'гриф і лади', 1120, 925, 40, 30], [1690, 790, 'кілочки', 1690, 885, 40, 34], [1690, 1150, 'головка', 1700, 1015, 40, 50], [800, 1275, 'перемикач', 534, 1113, 40, 26], [440, 1275, 'гучність і тембр', 461, 1112, 40, 64]])}</svg>`,
     dur: k => k === '8' ? svg(520, 110, Array.from({ length: 8 }, (_, i) => `<rect x="${10 + i * 62}" y="14" width="56" height="44" rx="8" fill="${i % 2 ? 'var(--s3)' : SC[3]}"/><text x="${38 + i * 62}" y="43" text-anchor="middle" font-size="18" font-weight="700" fill="${i % 2 ? 'var(--t)' : '#11161a'}">${i % 2 ? 'і' : i / 2 + 1}</text>`).join('') + tx(10, 92, 'ногою стукай лише на числа (кольорові)'), 'Восьмі') : svg(520, 170, [['Ціла', 4], ['Половинна', 2], ['Четвертна', 1], ['Восьма', 0.5]].map(([n, b], i) => tx(10, 38 + i * 38, n) + Array.from({ length: 4 / b }, (_, k) => `<rect x="${130 + k * b * 92}" y="${20 + i * 38}" width="${b * 92 - 5}" height="26" rx="6" fill="${[SC[6], SC[4], SC[3], SC[1]][i]}"/>`).join('')).join(''), 'Порівняння тривалостей'),
     tab: k => k === 'board' ? tab([[1, 0], [1, 1], [1, 3], [1, 0]], -1) + '<p class="small mut" style="margin:10px 0 4px">Ті самі числа на грифі:</p>' + board([[1, 0, 0], [1, 1, 1], [1, 3, 3]], null, true) : tab([[1, 0], [2, 1], [3, 2], [1, 3]], -1),
     staff: k => k === 'lines' ? staffLines() : k === 'g' ? staff([[3, 0]], 0) : k === 'scale' ? staff([[5, 3], [4, 0], [4, 2], [4, 3], [3, 0], [3, 2], [2, 0], [2, 1]], -1) : staff([[3, 0], [2, 0], [1, 0]], -1),
@@ -13,18 +26,18 @@
   };
   // Модель гітари з підписами під конкретний крок уроку.
   function gview(mode) {
-    const P = window.Pac, lab = (x, y, s, a, b, fs = 44) => `<line x1="${x}" y1="${y < b ? y + 14 : y - fs * 0.9}" x2="${a}" y2="${b}" stroke="var(--t)" stroke-width="3"/><circle cx="${a}" cy="${b}" r="8" fill="var(--t)"/><text x="${x}" y="${y}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="var(--t)" stroke="var(--bg)" stroke-width="${fs / 5}" paint-order="stroke">${s}</text>`;
+    const P = window.Pac;
     const box = (vb, body, l) => `<svg viewBox="${vb}" style="width:100%;max-width:1100px" role="img" aria-label="${l}">${P.draw()}${body}</svg>`;
-    if (mode === 'parts') return box('205 560 1640 760', lab(1690, 1150, 'головка', 1700, 1010, 54) + lab(1120, 820, 'гриф', 1120, 935, 54) + lab(470, 640, 'корпус', 470, 760, 54), 'Головка, гриф, корпус');
-    if (mode === 'ctrl') return box('330 900 520 300', lab(650, 1010, 'гучність', 485, 1073, 24) + lab(400, 1195, 'тембр', 437, 1152, 24) + lab(700, 1150, 'перемикач (5 положень)', 534, 1113, 24), 'Перемикач і ручки').replace('max-width:1100px', 'max-width:720px');
-    const x0 = 1080, x1 = 1500, o = [], LY = s => 960 + (3.5 - s) * 24;
+    if (mode === 'parts') return box('205 560 1640 760', call([[1690, 1170, 'головка', 1700, 1015, 50, 60], [1120, 800, 'гриф', 1120, 925, 50, 34], [470, 640, 'корпус', 470, 800, 50, 70]]), 'Головка, гриф, корпус');
+    if (mode === 'ctrl') return box('330 900 520 300', call([[690, 1040, 'гучність', 485, 1073, 22, 25], [715, 1115, 'перемикач (5 положень)', 534, 1113, 22, 20], [640, 1180, 'тембр', 437, 1152, 22, 25]]), 'Перемикач і ручки').replace('max-width:1100px', 'max-width:720px');
+    const x0 = 1080, x1 = 1500, o = [], LY = s => 960 + (3.5 - s) * (mode === 'notes' ? 32 : 24);
     for (let s = 1; s <= 6; s++) {
       o.push(`<line x1="${x0}" y1="${P.Y(s, x0)}" x2="${x1}" y2="${P.Y(s, x1)}" stroke="${SC[s]}" stroke-width="${2 + s * 0.5}"/>`);
       o.push(`<path d="M${x0 - 34} ${LY(s)}L${x0} ${P.Y(s, x0)}" stroke="${SC[s]}" stroke-width="2" fill="none"/><circle cx="${x0 - 46}" cy="${LY(s)}" r="11" fill="${SC[s]}"/><text x="${x0 - 46}" y="${LY(s) + 5}" text-anchor="middle" font-size="14" font-weight="700" fill="#11161a">${s}</text>`);
-      if (mode === 'notes') o.push(`<text x="${x0 - 64}" y="${LY(s) + 5}" text-anchor="end" font-size="15" font-weight="700" fill="${SC[s]}" stroke="var(--bg)" stroke-width="4" paint-order="stroke">${C.fullName(C.OPEN[s])}</text>`);
+      if (mode === 'notes') { const t = C.fullName(C.OPEN[s]), w = t.length * 10 + 16; o.push(`<rect x="${x0 - 64 - w}" y="${LY(s) - 13}" width="${w}" height="26" rx="13" fill="#11161a" stroke="${SC[s]}" stroke-width="2"/><text x="${x0 - 64 - w / 2}" y="${LY(s) + 6}" text-anchor="middle" font-size="17" font-weight="700" fill="${SC[s]}">${t}</text>`); }
     }
     if (mode !== 'notes') o.push(`<text x="${x0 + 10}" y="908" font-size="17" font-weight="600" fill="var(--t)">6 - найтовща, звучить найнижче</text><text x="${x0 + 10}" y="1030" font-size="17" font-weight="600" fill="var(--t)">1 - найтонша, звучить найвище</text>`);
-    return box(`${mode === 'notes' ? 905 : 990} 880 ${mode === 'notes' ? 620 : 535} 165`, o.join(''), mode === 'notes' ? 'Ноти відкритих струн' : 'Номери струн');
+    return box(mode === 'notes' ? '880 850 645 220' : '990 880 535 165', o.join(''), mode === 'notes' ? 'Ноти відкритих струн' : 'Номери струн');
   }
   function staffLines() {
     const Y = k => 110 - k * 7, o = [];

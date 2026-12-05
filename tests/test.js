@@ -109,3 +109,19 @@ console.log('OK: повторення, гурт, запис');
   assert.strictEqual(C.whichString(mk(C.freqOf(57), [1, 0.6, 0.4]), 48000, 3).s, 3);
   console.log('OK: тюнер сам визначає струну');
 }
+// Тюнер чує струну крізь шум (тиха гітара + велика чутливість): гул мережі 50/150 Гц і шипіння такі ж гучні, як струна.
+{
+  const R = 48000; let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const gs = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
+  let okT = 0, okW = 0, tot = 0;
+  for (let s = 1; s <= 6; s++) for (const c of [-30, 0, 20]) {
+    const f = C.freqOf(C.OPEN[s]) * Math.pow(2, c / 1200), n = R / 5, x = new Float32Array(n);
+    for (let h = 1; h <= 10; h++) for (let i = 0; i < n; i++) x[i] += (h === 1 ? 0.6 : 1) / h * Math.sin(2 * Math.PI * h * f * (1 + 5e-5 * h * h) * i / R);
+    const r = C.rms(x); for (let i = 0; i < n; i++) x[i] = x[i] / r + gs() * 0.7 + 0.7 * Math.sin(2 * Math.PI * 50 * i / R) + 0.3 * Math.sin(2 * Math.PI * 150 * i / R);
+    tot++;
+    const q = C.tunePitch(x, R, C.OPEN[s]); if (q.f && !q.why && Math.abs(1200 * Math.log2(C.refine(x, R, q.f) / f)) < 5) okT++;
+    const w = C.whichString(x, R, null); if (w && w.s === s) okW++;
+  }
+  assert(okT >= tot - 2 && okW === tot, `тюнер у шумі: ${okT}/${tot}, авто ${okW}/${tot}`);
+  console.log(`OK: тюнер чує крізь шум (${okT}/${tot}, авто ${okW}/${tot})`);
+}

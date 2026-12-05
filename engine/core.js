@@ -37,13 +37,30 @@
 
   // Тюнер. Людина вибрала струну, тож шукаємо висоту лише поруч із її нотою (±6,5 півтону) методом YIN
   // (de Cheveigné, Kawahara, 2002, так працюють звичайні тюнери). Тоді товста струна не може «стрибнути» на октаву.
-  // Якщо той самий звук має ще коротший період (T/2, T/3, T/4), то грає вища струна: повертаємо її справжню висоту (why: 'other').
+  // Якщо той самий звук має ще коротший період (T/2 … T/8), то грає вища струна: повертаємо її справжню висоту (why: 'other').
   // Повертає { f } або { f: null, why }.
+  // Смуга навколо очікуваної струни: прибирає гул мережі, шипіння і все, що набагато вище за струну.
+  // Тюнер тоді чує струну навіть тоді, коли шум майже такий самий гучний, як вона (тиха гітара, велика чутливість).
+  // Фільтр проходить вперед і назад, тому не зсуває хвилю й не змінює висоту.
+  function biquad(x, b0, b1, b2, a1, a2) {
+    const g = (b0 + b1 + b2) / (1 + a1 + a2), pass = (i0, step) => { let x1 = x[i0], x2 = x[i0], y1 = x[i0] * g, y2 = y1; // старт як після тиші, без стрибка
+      for (let i = i0; i >= 0 && i < x.length; i += step) { const v = x[i], y = b0 * v + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = v; y2 = y1; y1 = y; x[i] = y; } };
+    pass(0, 1); pass(x.length - 1, -1);
+  }
+  function band(x, rate, f) {
+    const q = Math.SQRT1_2;
+    { const w = 2 * Math.PI * Math.min(f * 4.5, rate * 0.45) / rate, c = Math.cos(w), al = Math.sin(w) / (2 * q), a0 = 1 + al; biquad(x, (1 - c) / 2 / a0, (1 - c) / a0, (1 - c) / 2 / a0, -2 * c / a0, (1 - al) / a0); }
+    { const w = 2 * Math.PI * f * 0.6 / rate, c = Math.cos(w), al = Math.sin(w) / (2 * q), a0 = 1 + al; biquad(x, (1 + c) / 2 / a0, -(1 + c) / a0, (1 + c) / 2 / a0, -2 * c / a0, (1 - al) / a0); }
+    // гул електромережі (50 Гц) близько до товстих струн (82 і 110 Гц), смугою його не прибрати: вузький виріз саме на 50 Гц
+    if (f < 130) { const w = 2 * Math.PI * 50 / rate, c = Math.cos(w), al = Math.sin(w) / (2 * 6), a0 = 1 + al; biquad(x, 1 / a0, -2 * c / a0, 1 / a0, -2 * c / a0, (1 - al) / a0); }
+  }
+
   function tunePitch(buf, rate, target, wmax) {
     const k = Math.max(1, Math.floor(rate / 40000)), n = Math.floor(buf.length / k), x = new Float32Array(n), r = rate / k;
     let mean = 0;
     for (let i = 0; i < n; i++) { let a = 0; for (let j = 0; j < k; j++) a += buf[i * k + j]; mean += x[i] = a / k; }
     mean /= n; for (let i = 0; i < n; i++) x[i] -= mean;
+    band(x, r, freqOf(target));
     const T = r / freqOf(target), w = Math.pow(2, 6.5 / 12), lo = Math.max(2, Math.floor(T / w)), hi = Math.ceil(T * w);
     const W = Math.min(wmax || 4096, n - hi - 2);
     if (W < hi * 2) return { f: null, why: 'short' };
@@ -54,7 +71,7 @@
     if (d[b] > 0.25) return { f: null, why: 'mix' };
     const at = t => { const a = d[t - 1], c = d[t], e = d[t + 1], q = a - 2 * c + e; return t + (q ? (a - e) / (2 * q) : 0); };
     const p = at(b);
-    for (const m of [4, 3, 2]) { const t = Math.round(p / m); if (t >= 2 && Math.min(d[t - 1], d[t], d[t + 1]) < 0.1) { let u = t; for (const v of [t - 1, t + 1]) if (d[v] < d[u]) u = v; return { f: r / at(u), why: 'other', clean: 1 - d[u] }; } }
+    for (const m of [8, 7, 6, 5, 4, 3, 2]) { const t = Math.round(p / m); if (t >= Math.max(2, r / 1500) && Math.min(d[t - 1], d[t], d[t + 1]) < 0.1) { let u = t; for (const v of [t - 1, t + 1]) if (d[v] < d[u]) u = v; return { f: r / at(u), why: 'other', clean: 1 - d[u] }; } }
     return { f: r / p, clean: 1 - d[b] };
   }
 
@@ -62,7 +79,8 @@
   // трохи розтягнуті, тому він показує на 1-3 центи вище. Тут міряємо самі обертони дуже точно (спектр у потрібній
   // точці, без сітки) і беремо основний тон. Якщо він надто тихий (товста струна через звукознімач), рахуємо його
   // з 2-го і 3-го обертонів з поправкою на розтяг: f_h = h·f·(1 + B·h²/2).
-  function refine(buf, rate, f0) {
+  // strict: якщо два способи виміру не погоджуються, повертаємо null (тюнер краще промовчить, ніж покаже неправду).
+  function refine(buf, rate, f0, strict) {
     const k = Math.max(1, Math.floor(rate / 40000)), N = Math.floor(buf.length / k), x = new Float64Array(N);
     rate /= k; // висока частота дискретизації нічого не додає, лише навантаження: усереднюємо по k відліків
     for (let i = 0; i < N; i++) { let a = 0; for (let j = 0; j < k; j++) a += buf[i * k + j]; x[i] = a / k * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / N)); }
@@ -81,7 +99,7 @@
     if (p1.a >= 0.15 * Math.max(p2.a, p3.a)) f = p1.f;
     else if (p3.a >= 0.1 * p2.a) { const a2 = p2.f / 2, a3 = p3.f / 3; f = a3 > a2 ? a2 - 0.8 * (a3 - a2) : a2; }
     else f = p2.f / 2;
-    return Math.abs(1200 * Math.log2(f / f0)) < 15 ? f : f0; // якщо щось пішло не так, лишаємо висоту YIN
+    return Math.abs(1200 * Math.log2(f / f0)) < 15 ? f : strict ? null : f0; // якщо щось пішло не так, лишаємо висоту YIN
   }
 
   // Яку відкриту струну смикнули (для тюнера без вибору струни). Пробуємо кожну струну: шукаємо висоту біля її ноти
@@ -96,16 +114,26 @@
     // для вибору струни досить грубішого звуку (≈20 тис. відліків на секунду): так у кілька разів швидше
     const k = Math.max(1, Math.floor(rate / 20000)), dec = new Float32Array(Math.floor(N / k));
     for (let i = 0; i < dec.length; i++) { let a = 0; for (let j = 0; j < k; j++) a += buf[i * k + j]; dec[i] = a / k; }
-    const lower = f => f / 2 >= 70 && (amp(f / 2) + amp(1.5 * f)) > 0.05 * amp(f);
-    let best = null;
+    // справжня товща струна має звук на f/2 і 1,5f; шум є всюди, тому порівнюємо ще й з місцями між обертонами (0,75f і 1,25f)
+    const lower = f => { if (f / 2 < 70) return false; const sub = amp(f / 2) + amp(1.5 * f); return sub > 0.05 * amp(f) && sub > 2.5 * (amp(0.75 * f) + amp(1.25 * f)); };
+    const all = [];
     for (let s = 1; s <= 6; s++) {
       const q = tunePitch(dec, rate / k, OPEN[s], 1024); if (!q.f) continue;
       let f = q.f;
       if (lower(f)) f /= 2;
-      const m = midiOf(f), d = Math.abs(m - OPEN[s]) - (s === prefer ? 0.5 : 0);
-      if (!best || d < best.d) best = { s, d, f };
+      all.push({ s, f, d: Math.abs(midiOf(f) - OPEN[s]) - (s === prefer ? 0.5 : 0) });
     }
-    return best && best.d < 3 ? { s: best.s, f: best.f } : null;
+    // Нижча струна «пояснює» і звук вищої: 3 x E (82 Гц) = B (247 Гц). Тому нижчу беремо лише тоді, коли в звуці
+    // справді є її власні обертони (ті, яких у вищої ноти немає), і вони помітно гучніші за шум між ними.
+    const own = (f, n) => { let a = 0, z = 0; for (let h = 1; h <= n + 1; h++) if (h % n) { a += amp(h * f); z += amp((h + 0.5) * f); } return a > 2.5 * z; };
+    all.sort((a, b) => a.d - b.d);
+    for (const b of all) {
+      if (b.d >= 3) break;
+      const hi = all.find(o => o !== b && o.f > b.f * 1.5 && Math.abs(o.f / b.f - Math.round(o.f / b.f)) < 0.03);
+      if (hi && !own(b.f, Math.round(hi.f / b.f))) continue;
+      return { s: b.s, f: b.f };
+    }
+    return null;
   }
 
   function fft(re, im) {

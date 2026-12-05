@@ -277,7 +277,9 @@ ${[-50, -25, 0, 25, 50].map(c => { const a = (c * 1.4 - 90) * Math.PI / 180; ret
       raf = requestAnimationFrame(strobe);
     }
     raf = requestAnimationFrame(strobe);
-    E.listen({ expect: () => C.OPEN[cur], auto, onQuiet() {}, onTune(m, sAuto) {
+    let stale = !E.on; // напис «Увімкни слух» прибираємо, щойно слух запрацював
+    E.listen({ expect: () => C.OPEN[cur], auto, onQuiet() { if (stale) { stale = false; hello(); } }, onTune(m, sAuto) {
+      stale = false;
       if (auto() && sAuto && sAuto !== cur) pick(sAuto);
       // Товста струна іноді чутна на октаву вище. Для налаштування це та сама нота, центи ті самі.
       if (Math.abs(m - C.OPEN[cur] - 12) < 1.5) m -= 12;

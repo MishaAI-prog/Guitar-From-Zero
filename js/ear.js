@@ -1,7 +1,7 @@
 // Слух і голос програми. Звук лише слухаємо: підсилення тільки всередині програми, пристрій і Windows не змінюємо.
 (function () {
   const C = window.Core, S = window.Song, St = window.Store, st = St.st;
-  let ac = null, stream = null, src = null, gain = null, an = null, an2 = null, an3 = null, buf = null, buf2 = null, buf3 = null, session = 0;
+  let ac = null, stream = null, src = null, mono = null, chs = [], useCh = 0, gain = null, an = null, an2 = null, an3 = null, buf = null, buf2 = null, buf3 = null, session = 0;
   let L = null, muteUntil = 0, onsetAt = 0, floor = 1, heardAt = 0, out = null, nodes = [];
   let nt = { on: 0, cand: null, n: 0, used: null, mix: 0, track: false }, th = [], chordAt = 0;
   const ag = { t: 0, end: 0, pk: 0 }, lv = { t: 0, end: 0, pk: 0, top: 0 };
@@ -43,24 +43,28 @@
   // ---------- слух ----------
   function stop(msg) {
     session++; if (stream) stream.getTracks().forEach(t => t.stop()); if (src) src.disconnect();
-    stream = src = an = an2 = an3 = gain = null; ui.state(false); ui.level(0); ui.status(msg || 'Слух вимкнено: я тебе не чую', msg ? 'bad' : '');
+    stream = src = mono = an = an2 = an3 = gain = null; chs = []; ui.state(false); ui.level(0); ui.status(msg || 'Слух вимкнено: я тебе не чую', msg ? 'bad' : '');
   }
   async function start(id) {
     stop(); const mine = session; ctx();
     try {
       const want = id || st.dev || undefined;
       let s;
-      try { s = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: want ? { exact: want } : undefined, echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); }
+      try { s = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: want ? { exact: want } : undefined, channelCount: { ideal: 2 }, echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); }
       catch (e) { if (want && e.name === 'OverconstrainedError') s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); else throw e; }
       if (mine !== session) { s.getTracks().forEach(t => t.stop()); return false; }
       s.getAudioTracks()[0].onended = () => { if (stream === s) stop('Вхід звуку від\'єднався. Перевір USB-кабель і натисни «Увімкнути слух».'); };
       stream = s; src = ac.createMediaStreamSource(s);
+      // У UMC202HD два входи, а гітара лише в одному. Якщо змішати обидва канали, звук стає вдвічі тихішим,
+      // тому слухаємо той канал, де справді гучніше (зазвичай вхід 1).
+      const sp = ac.createChannelSplitter(2); src.connect(sp); mono = ac.createGain(); useCh = 0;
+      chs = [0, 1].map(i => { const a = ac.createAnalyser(), g = ac.createGain(); a.fftSize = 1024; g.gain.value = i ? 0 : 1; sp.connect(a, i); sp.connect(g, i); g.connect(mono); return { a, g, b: new Float32Array(1024), e: 0 }; });
       an = ac.createAnalyser(); an.fftSize = 4096; buf = new Float32Array(4096);
       an2 = ac.createAnalyser(); an2.fftSize = 16384; buf2 = new Float32Array(16384);
       an3 = ac.createAnalyser(); an3.fftSize = 32768; buf3 = new Float32Array(32768); // довгий шматок звуку для тюнера
       const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 50; // нижче за найтовщу струну (82 Гц), щоб не глушити її
       gain = ac.createGain(); gain.gain.value = st.boost === 'a' ? st.autoG : +st.boost;
-      src.connect(hp); hp.connect(gain); gain.connect(an); gain.connect(an2); gain.connect(an3);
+      mono.connect(hp); hp.connect(gain); gain.connect(an); gain.connect(an2); gain.connect(an3);
       floor = 1; ui.state(true); ui.status('Я слухаю. Зіграй, і смужка рухатиметься', '');
       const list = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
       if (mine !== session) return false;
@@ -91,11 +95,11 @@
     tuneAt = now; an3.getFloatTimeDomainData(buf3);
     const R = ac.sampleRate, take = sec => buf3.subarray(buf3.length - Math.min(buf3.length, Math.round(R * sec)));
     let tgt = want, q;
-    // «Авто»: сам визначаю, яку струну смикнули
-    if (L.auto && L.auto()) { const w = C.whichString(take(0.2), R, want); if (w) { tgt = C.OPEN[w.s]; if (w.s !== tuneS) th = []; tuneS = w.s; q = { f: w.f }; } else return null; }
+    // «Авто»: сам визначаю, яку струну смикнули (трохи надаю перевагу поточній, щоб не скакало)
+    if (L.auto && L.auto()) { const w = C.whichString(take(0.2), R, +Object.keys(C.OPEN).find(k => C.OPEN[k] === want)); if (w) { tgt = C.OPEN[w.s]; if (w.s !== tuneS) th = []; tuneS = w.s; q = { f: w.f }; } else return null; }
     if (!q) { q = C.tunePitch(take(0.2), R, tgt); if (q.f && q.why === 'other' && Math.abs(C.midiOf(q.f) - tgt - 12) < 1.5) q = { f: q.f / 2 }; }
     let f = q.f;
-    if (f) f = C.refine(take(onsetAt ? Math.max(0.2, Math.min(0.5, since - 0.15)) : 0.5), R, f);
+    if (f) { f = C.refine(take(onsetAt ? Math.max(0.2, Math.min(0.5, since - 0.15)) : 0.5), R, f, true); if (!f) return null; }
     // зовсім не та нота (наприклад, вибрано струну 4, а звучить 6): слухаємо звичайним слухом, щоб підказати, яка це струна
     else { const z = C.listen(buf, R); if (!z.f) return null; f = z.f; }
     const m = C.midiOf(f);
@@ -126,9 +130,18 @@
     ag.t = 0; ag.end = now;
   }
 
+  // Який канал гучніший (за останні ~0,5 с). Перемикаємо, коли інший гучніший на третину: так не скаче туди-сюди.
+  function pickCh() {
+    if (chs.length < 2) return;
+    chs.forEach(c => { c.a.getFloatTimeDomainData(c.b); c.e = c.e * 0.92 + C.rms(c.b) * 0.08; });
+    const o = 1 - useCh;
+    if (chs[o].e > 1.3 * chs[useCh].e && chs[o].e > 1e-5) { useCh = o; chs.forEach((c, i) => { c.g.gain.value = i === o ? 1 : 0; }); }
+  }
+
   let secs = 0;
   function tick() {
     if (!an) return;
+    pickCh();
     an.getFloatTimeDomainData(buf);
     const v = C.rms(buf.subarray(buf.length - 1024)), now = ac.currentTime;
     ui.level(v);
@@ -142,7 +155,8 @@
     }
     if (!L || now < muteUntil) return;
     if (L.onChord) { if (chordAt && now >= chordAt) { chordAt = 0; an2.getFloatTimeDomainData(buf2); L.onChord(S.chroma(buf2, ac.sampleRate)); } return; }
-    if (L.onTune) { if (v >= st.gate) { const m = tuneHear(); if (m !== null) L.onTune(m, L.auto && L.auto() ? tuneS : null); } else if (L.onQuiet) L.onQuiet(); return; }
+    // тюнеру досить тихішого звуку: шум він відсіює сам (смуга навколо струни + перевірка, що звук рівний)
+    if (L.onTune) { if (v >= st.gate * 0.4) { const m = tuneHear(); if (m !== null) L.onTune(m, L.auto && L.auto() ? tuneS : null); } else if (L.onQuiet) L.onQuiet(); return; }
     if (!L.onNote) return;
     if (v < st.gate) { nt.cand = null; nt.n = 0; return; }
     const q = C.listen(buf, ac.sampleRate, L.expect ? L.expect() : null);
@@ -175,11 +189,11 @@
     return new Promise((ok, no) => {
       if (!stream) return no(Error('Спершу увімкни слух.'));
       const node = ac.createScriptProcessor(4096, 1, 1), z = ac.createGain(), parts = [], need = Math.round(sec * ac.sampleRate); let got = 0, me = session;
-      z.gain.value = 0; src.connect(node); node.connect(z); z.connect(ac.destination);
+      z.gain.value = 0; mono.connect(node); node.connect(z); z.connect(ac.destination);
       node.onaudioprocess = e => {
         if (me !== session) { node.onaudioprocess = null; return no(Error('Слух вимкнувся під час запису.')); }
         const d = e.inputBuffer.getChannelData(0); parts.push(new Float32Array(d)); got += d.length; if (onTick) onTick(got / ac.sampleRate);
-        if (got >= need) { node.onaudioprocess = null; try { src.disconnect(node); } catch (x) {} node.disconnect(); z.disconnect(); ok({ parts, rate: ac.sampleRate }); }
+        if (got >= need) { node.onaudioprocess = null; try { mono.disconnect(node); } catch (x) {} node.disconnect(); z.disconnect(); ok({ parts, rate: ac.sampleRate }); }
       };
     });
   }
