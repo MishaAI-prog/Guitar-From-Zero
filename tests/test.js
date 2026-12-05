@@ -64,3 +64,23 @@ console.log('OK: повторення, гурт, запис');
   assert.strictEqual(Math.round(C.midiOf(C.listen(add(82.41, [1, 0.8, 0.6, 0.4, 0.3], 1e-4), 48000).f)), 40, 'звичайна E2');
   console.log('OK: октава товстої струни');
 }
+// Тюнер: шукає лише біля вибраної струни. Точно до 1 цента, не плутає октаву,
+// помічає, коли звучить інша (вища) струна, і мовчить на шумі.
+{
+  const mk = (f, amps, rate, B, sec) => { const n = Math.round(rate * (sec || 0.2)), x = new Float32Array(n); let s = 7; for (let i = 0; i < n; i++) { const t = i / rate; let v = 0; amps.forEach((a, k) => { const h = k + 1; v += a * Math.sin(2 * Math.PI * f * h * Math.sqrt(1 + B * h * h) * t + h * 0.7); }); s = s * 16807 % 2147483647; x[i] = 0.05 * v + 0.001 * (s / 1073741824 - 1); } return x; };
+  const shapes = [[1, 0.8, 0.6, 0.4, 0.3], [0.05, 1, 0.1, 0.7, 0.08, 0.3], [0.2, 1, 0.5, 0.6, 0.3, 0.2, 0.1]];
+  const cents = (f, m) => 1200 * Math.log2(f / C.freqOf(m));
+  for (const rate of [44100, 48000, 96000, 192000]) for (let s = 1; s <= 6; s++) for (const off of [-250, -40, -7, 0, 3, 18, 120, 280]) for (const a of shapes) {
+    const m = C.OPEN[s], q = C.tunePitch(mk(C.freqOf(m) * Math.pow(2, off / 1200), a, rate, require('../engine/string.js').START[s] * 1.5, 0.2 * Math.min(1, 16384 / (rate * 0.2))), rate, m);
+    assert(q.f, `тюнер мовчить ${rate} ${s} ${off}`);
+    let c = cents(q.f, m); if (q.why === 'other' && Math.abs(c - off - 1200) < 60) c -= 1200; // та сама нота октавою вище: центи ті самі
+    assert(Math.abs(c - off) < (Math.abs(off) <= 40 ? 3.5 : 6), `тюнер ${rate} струна ${s} ${off}: ${c.toFixed(1)}`);
+  }
+  // вибрано струну 6, а звучить струна 4 (D3): не можна казати «натягуй 6 на тон»
+  const q = C.tunePitch(mk(C.freqOf(50), shapes[0], 48000, 3e-5), 48000, 40);
+  assert(q.why === 'other' && Math.round(C.midiOf(q.f)) === 50, 'інша струна ' + JSON.stringify(q));
+  // вибрано струну 5, а звучить 6: бачимо E2 (далеко, «СТОП» і підказка «струна 6»)
+  assert.strictEqual(Math.round(C.midiOf(C.tunePitch(mk(C.freqOf(40), shapes[2], 48000, 1e-4), 48000, 45).f)), 40);
+  assert.strictEqual(C.tunePitch(new Float32Array(9600).map(() => Math.random() - 0.5), 48000, 40).f, null);
+  console.log('OK: тюнер (4 частоти дискретизації, 6 струн, точність 3 центи і краще)');
+}

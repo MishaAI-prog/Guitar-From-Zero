@@ -246,7 +246,7 @@ ${[-50, -25, 0, 25, 50].map(c => { const a = (c * 1.4 - 90) * Math.PI / 180; ret
       if (Math.abs(m - C.OPEN[cur] - 12) < 1.5) m -= 12;
       const a = C.tuneAdvice(m, cur); setPin(a.cents); el.querySelector('.tun').classList.toggle('hit', a.state === 'ok');
       // Підказка, якщо, схоже, грає інша струна: тоді нічого не крутимо.
-      const other = [1, 2, 3, 4, 5, 6].find(k => k !== cur && Math.abs(m - C.OPEN[k]) < 0.3);
+      const other = [1, 2, 3, 4, 5, 6].find(k => k !== cur && (Math.abs(m - C.OPEN[k]) < 0.3 || Math.abs(m - 12 - C.OPEN[k]) < 0.3)); // товста струна буває чутна октавою вище
       if (a.state !== 'ok' && other && Math.abs(m - C.OPEN[cur]) > 1.5) return say(`Схоже, звучить струна ${other}, а вибрано струну ${cur}. Нічого не крути: вибери струну ${other} або зіграй струну ${cur}.`, 'bad');
       say(a.text, a.state === 'ok' ? 'ok' : 'bad');
       if (a.state === 'ok' && !tuned()[cur]) {

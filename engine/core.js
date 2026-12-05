@@ -35,6 +35,29 @@
     return rate / (best + (q ? (a - c) / (2 * q) : 0));
   }
 
+  // Тюнер. Людина вибрала струну, тож шукаємо висоту лише поруч із її нотою (±6,5 півтону) методом YIN
+  // (de Cheveigné, Kawahara, 2002, так працюють звичайні тюнери). Тоді товста струна не може «стрибнути» на октаву.
+  // Якщо той самий звук має ще коротший період (T/2, T/3, T/4), то грає вища струна: повертаємо її справжню висоту (why: 'other').
+  // Повертає { f } або { f: null, why }.
+  function tunePitch(buf, rate, target) {
+    const k = Math.max(1, Math.floor(rate / 40000)), n = Math.floor(buf.length / k), x = new Float32Array(n), r = rate / k;
+    let mean = 0;
+    for (let i = 0; i < n; i++) { let a = 0; for (let j = 0; j < k; j++) a += buf[i * k + j]; mean += x[i] = a / k; }
+    mean /= n; for (let i = 0; i < n; i++) x[i] -= mean;
+    const T = r / freqOf(target), w = Math.pow(2, 6.5 / 12), lo = Math.max(2, Math.floor(T / w)), hi = Math.ceil(T * w);
+    const W = Math.min(4096, n - hi - 2);
+    if (W < hi * 2) return { f: null, why: 'short' };
+    const d = new Float32Array(hi + 2); d[0] = 1; let sum = 0;
+    for (let t = 1; t <= hi + 1; t++) { let s = 0; for (let i = 0; i < W; i++) { const q = x[i] - x[i + t]; s += q * q; } sum += s; d[t] = sum ? s * t / sum : 1; }
+    let b = lo; for (let t = lo; t <= hi; t++) if (d[t] < d[b]) b = t;
+    if (b === lo || b === hi) return { f: null, why: 'far' };
+    if (d[b] > 0.25) return { f: null, why: 'mix' };
+    const at = t => { const a = d[t - 1], c = d[t], e = d[t + 1], q = a - 2 * c + e; return t + (q ? (a - e) / (2 * q) : 0); };
+    const p = at(b);
+    for (const m of [4, 3, 2]) { const t = Math.round(p / m); if (t >= 2 && Math.min(d[t - 1], d[t], d[t + 1]) < 0.1) { let u = t; for (const v of [t - 1, t + 1]) if (d[v] < d[u]) u = v; return { f: r / at(u), why: 'other', clean: 1 - d[u] }; } }
+    return { f: r / p, clean: 1 - d[b] };
+  }
+
   function fft(re, im) {
     const n = re.length;
     for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; } }
@@ -163,6 +186,6 @@
     return err <= 80 ? { ok: true, text: 'Чудовий ритм!' } : { ok: false, text: `Усі удари є, але нерівно: ${err} мс. Зменш темп.` };
   }
 
-  const api = { fft, listen, tone, patternReport, OPEN, freqOf, midiOf, nameOf, fullName, midiAt, rms, detect, judge, tuneAdvice, rhythmReport };
+  const api = { fft, listen, tunePitch, tone, patternReport, OPEN, freqOf, midiOf, nameOf, fullName, midiAt, rms, detect, judge, tuneAdvice, rhythmReport };
   if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);

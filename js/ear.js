@@ -1,7 +1,7 @@
 // Слух і голос програми. Звук лише слухаємо: підсилення тільки всередині програми, пристрій і Windows не змінюємо.
 (function () {
   const C = window.Core, S = window.Song, St = window.Store, st = St.st;
-  let ac = null, stream = null, src = null, gain = null, an = null, an2 = null, buf = null, buf2 = null, session = 0;
+  let ac = null, stream = null, src = null, gain = null, an = null, an2 = null, an3 = null, buf = null, buf2 = null, buf3 = null, session = 0;
   let L = null, muteUntil = 0, onsetAt = 0, floor = 1, heardAt = 0, out = null, nodes = [];
   let nt = { on: 0, cand: null, n: 0, used: null, mix: 0, track: false }, th = [], chordAt = 0;
   const ag = { t: 0, end: 0, pk: 0 }, lv = { t: 0, end: 0, pk: 0, top: 0 };
@@ -43,7 +43,7 @@
   // ---------- слух ----------
   function stop(msg) {
     session++; if (stream) stream.getTracks().forEach(t => t.stop()); if (src) src.disconnect();
-    stream = src = an = an2 = gain = null; ui.state(false); ui.level(0); ui.status(msg || 'Слух вимкнено: я тебе не чую', msg ? 'bad' : '');
+    stream = src = an = an2 = an3 = gain = null; ui.state(false); ui.level(0); ui.status(msg || 'Слух вимкнено: я тебе не чую', msg ? 'bad' : '');
   }
   async function start(id) {
     stop(); const mine = session; ctx();
@@ -57,9 +57,10 @@
       stream = s; src = ac.createMediaStreamSource(s);
       an = ac.createAnalyser(); an.fftSize = 4096; buf = new Float32Array(4096);
       an2 = ac.createAnalyser(); an2.fftSize = 16384; buf2 = new Float32Array(16384);
+      an3 = ac.createAnalyser(); an3.fftSize = 16384; buf3 = new Float32Array(16384); // довгий шматок звуку для тюнера
       const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 50; // нижче за найтовщу струну (82 Гц), щоб не глушити її
       gain = ac.createGain(); gain.gain.value = st.boost === 'a' ? st.autoG : +st.boost;
-      src.connect(hp); hp.connect(gain); gain.connect(an); gain.connect(an2);
+      src.connect(hp); hp.connect(gain); gain.connect(an); gain.connect(an2); gain.connect(an3);
       floor = 1; ui.state(true); ui.status('Я слухаю. Зіграй, і смужка рухатиметься', '');
       const list = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
       if (mine !== session) return false;
@@ -78,10 +79,16 @@
   }
   const setBoost = b => { st.boost = b; St.save(); if (gain) gain.gain.value = b === 'a' ? st.autoG : +b; };
 
-  // точна висота для тюнера: середнє з кількох вимірів, без стрибків
+  // точна висота для тюнера: шукаємо лише біля ноти вибраної струни, середнє з кількох вимірів, без стрибків
+  let tuneAt = 0;
   function tuneHear() {
-    const q = C.listen(buf, ac.sampleRate, L && L.expect ? L.expect() : null); let f = q.f;
-    if (!f) { f = C.detect(buf, ac.sampleRate); if (!f || f >= 76) return null; }
+    const want = L && L.expect ? L.expect() : null; if (want === null || ac.currentTime - tuneAt < 0.05) return null;
+    tuneAt = ac.currentTime; an3.getFloatTimeDomainData(buf3); // 20 вимірів на секунду досить, менше навантаження
+    // беремо останні ~0,2 с: новий звук, а не хвіст попереднього
+    const q = C.tunePitch(buf3.subarray(buf3.length - Math.min(buf3.length, Math.round(ac.sampleRate * 0.2))), ac.sampleRate, want);
+    let f = q.f;
+    // зовсім не та нота (наприклад, вибрано струну 4, а звучить 6): слухаємо звичайним слухом, щоб підказати, яка це струна
+    if (!f) { const z = C.listen(buf, ac.sampleRate); if (!z.f) return null; f = z.f; }
     const now = ac.currentTime, m = C.midiOf(f);
     th = th.filter(x => now - x[0] < 0.45 && Math.abs(x[1] - m) < 1); th.push([now, m]);
     if (th.length < 3) return null;
