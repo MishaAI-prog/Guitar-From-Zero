@@ -210,3 +210,14 @@ dialog::backdrop{background:#0008}
   #level{width:70px}.hud .num{font-size:48px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* гра «Ноти летять» */
+.gamebar{display:flex;gap:10px;flex-wrap:wrap;align-items:stretch;margin-bottom:10px}
+.gamebar>div{background:var(--s1);border:1px solid var(--line);border-radius:14px;padding:8px 16px;display:flex;flex-direction:column;justify-content:center;min-width:92px}
+.gamebar small{font-size:12px;color:var(--m);text-transform:uppercase;letter-spacing:.06em}.gamebar b{font:700 24px/1.1 var(--disp)}
+.gamebar .gnow{font-size:16px;min-width:0;flex:1 1 230px}
+@media (max-width:760px){.gamebar>div{padding:6px 12px;min-width:80px}.gamebar b{font-size:20px}.gwrap canvas{height:clamp(280px,46vh,420px)}}
+.gwrap{position:relative;border-radius:var(--r);overflow:hidden;box-shadow:var(--sh);background:#120c08}
+.gwrap canvas{display:block;width:100%;height:clamp(300px,52vh,520px)}
+.gover{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;background:rgba(14,10,7,.72);color:#f6eee2;padding:20px}
+.gover .mut{color:#d8cbb8}

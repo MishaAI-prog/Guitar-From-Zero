@@ -8,7 +8,7 @@
   function go(name, arg) {
     const c = cleanup; cleanup = null; if (c) try { c(); } catch (e) { console.error(e); }
     window.Ear.listen(null); window.Ear.quiet();
-    const nav = { today: 'today', session: 'today', course: 'course', lesson: 'course', tools: 'tools', guitar: 'guitar', songs: 'songs' }[name];
+    const nav = { today: 'today', session: 'today', course: 'course', lesson: 'course', tools: 'tools', guitar: 'guitar', songs: 'songs', game: 'game' }[name];
     document.querySelectorAll('nav [data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === nav));
     $('toast').hidden = true; scrollTo(0, 0);
     const r = screens[name]($('main'), arg); cleanup = typeof r === 'function' ? r : null;

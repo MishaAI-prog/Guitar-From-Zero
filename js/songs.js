@@ -64,8 +64,9 @@
       let p = 0;
       const show = () => {
         if (clean) { clean(); clean = null; }
-        el2.innerHTML = `<p class="mut">${esc(warn || '')}</p><div class="row"><b>Уривок ${p + 1} з ${parts.length}</b><span class="grow"></span><button id="pp" ${p ? '' : 'disabled'}>← Попередній</button><button id="pn" ${p + 1 < parts.length ? '' : 'disabled'}>Наступний →</button></div><div class="card" id="stp" style="margin-top:12px"></div>`;
+        el2.innerHTML = `<p class="mut">${esc(warn || '')}</p><div class="row"><b>Уривок ${p + 1} з ${parts.length}</b><span class="grow"></span><button id="pp" ${p ? '' : 'disabled'}>← Попередній</button><button id="pn" ${p + 1 < parts.length ? '' : 'disabled'}>Наступний →</button><button id="pg" class="main">🎮 Грати як гру</button></div><div class="card" id="stp" style="margin-top:12px"></div>`;
         $('pp').onclick = () => { p--; show(); }; $('pn').onclick = () => { p++; show(); };
+        $('pg').onclick = () => { const part = parts[p]; U.go('game', { id: null, t: `Моя пісня · уривок ${p + 1}`, kind: 'notes', back: 'songs', notes: () => part }); };
         clean = Steps.mount($('stp'), { text: 'Зіграй уривок по нотах. Не поспішай: швидкість прийде сама.', notes: parts[p] }, {
           pass(r) { if (r === 'ok') U.toast(p + 1 < parts.length ? 'Уривок вийшов! Переходь до наступного.' : 'Усю пісню зіграно!'); },
           gate() {}, onNext: null, keys: null
