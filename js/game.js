@@ -19,6 +19,12 @@
     { id: 'g-gc', t: 'Акорди G і C', kind: 'chords', from: 'gc', need: ['gc'], chords: () => ['G', 'C', 'G', 'C', 'G', 'G', 'C', 'C'] },
     ...L.filter(l => l.song).map(l => ({ id: 'g-' + l.id, t: l.t, by: l.by, kind: 'chords', from: l.id, need: l.need, chords: () => [...l.song, ...l.song, ...l.song] }))
   ];
+  // Без кінця: усе, що вже вивчено в курсі (ноти з пройдених уроків; якщо ще нічого - відкриті струни).
+  const learnedNotes = () => { const n = LEVELS.filter(lv => lv.kind === 'notes' && st.done[lv.from]).flatMap(lv => lv.notes()); return n.length ? n : notesOf('open'); };
+  const learnedChords = () => LEVELS.filter(lv => lv.kind === 'chords' && !lv.by && st.done[lv.from]).flatMap(lv => lv.chords());
+  LEVELS.unshift(
+    { id: 'g-inf-notes', t: '∞ Усі вивчені ноти', kind: 'notes', endless: true, notes: learnedNotes },
+    { id: 'g-inf-chords', t: '∞ Усі вивчені акорди', kind: 'chords', endless: true, need: ['minor'], chords: () => learnedChords().length ? learnedChords() : ['Em', 'Am', 'Dm'] });
   const locked = lv => (lv.need || []).filter(id => !st.done[id]);
   const SPEED = { 1: ['Повільно', 1.9], 2: ['Середньо', 1.4], 3: ['Швидко', 1.0] };
 
@@ -31,9 +37,10 @@ ${E.on ? '' : '<div class="note"><b>Слух вимкнено.</b> Щоб гра
 <div class="grid3" style="margin-top:16px">${LEVELS.map(lv => {
       const lk = locked(lv), b = st.game[lv.id], stars = b ? '★'.repeat(b.stars) + '☆'.repeat(3 - b.stars) : '';
       return `<button class="les ${lk.length ? 'lock' : ''}" data-v="${lv.id}"><div class="th" style="background:#141413">${thumb(lv)}${b ? `<span class="st"><span class="tag ok">${stars}</span></span>` : ''}</div>
-<div class="tx"><b>${esc(lv.t)}</b><span>${lk.length ? 'Відкриється після уроку: ' + lk.map(x => esc(byId(x).t)).join(', ') : lv.by ? esc(lv.by) + ' · акорди' : (lv.kind === 'chords' ? 'акорди' : 'ноти') + (b ? ` · найкраще ${b.score} очок` : '')}</span></div></button>`;
+<div class="tx"><b>${esc(lv.t)}</b><span>${lk.length ? 'Відкриється після уроку: ' + lk.map(x => esc(byId(x).t)).join(', ') : lv.endless ? 'без кінця, вперемішку' + (st.game[lv.id + ':inf'] ? ` · рекорд ${st.game[lv.id + ':inf'].n} поспіль` : '') : lv.by ? esc(lv.by) + ' · акорди' : (lv.kind === 'chords' ? 'акорди' : 'ноти') + (b ? ` · найкраще ${b.score} очок` : '')}</span></div></button>`;
     }).join('')}</div>
-<p class="small mut" style="margin-top:16px">Свою пісню з «Мої пісні» теж можна зіграти як гру: кнопка «Грати як гру» біля уривка.</p>`;
+<p class="small mut" style="margin-top:16px">Будь-який рівень можна грати <b>без кінця</b>: галочка «∞ Без кінця» під грою. Почати можна й без мишки: просто зіграй будь-яку ноту.</p>
+<p class="small mut">Свою пісню з «Мої пісні» теж можна зіграти як гру: кнопка «Грати як гру» біля уривка.</p>`;
     el.querySelectorAll('[data-v]').forEach(b => { b.onclick = () => { const lv = LEVELS.find(x => x.id === b.dataset.v), lk = locked(lv); if (lk.length) return U.toast('Спершу пройди урок: ' + lk.map(x => byId(x).t).join(', ') + '.'); U.go('game', lv); }; });
   };
   function thumb(lv) {
@@ -45,16 +52,22 @@ ${E.on ? '' : '<div class="note"><b>Слух вимкнено.</b> Щоб гра
   // ---------- сама гра ----------
   function play(el, lv) {
     const chords = lv.kind === 'chords';
-    const items = chords ? lv.chords().map(c => ({ c })) : lv.notes().map(([s, f, p]) => ({ s, f, p }));
+    const base = () => chords ? lv.chords().map(c => ({ c })) : lv.notes().map(([s, f, p]) => ({ s, f, p }));
+    // Без кінця: нові ноти дописуються вперемішку з тих самих нот рівня, гра не закінчується, доки сам не зупиниш.
+    let endless = !!lv.endless || !!st.gameEndless, items = [];
+    const pool = (() => { const seen = new Set(); return base().filter(x => { const k = chords ? x.c : x.s + ':' + x.f; if (seen.has(k)) return false; seen.add(k); return true; }); })();
+    const same = (a, b) => b && (chords ? a.c === b.c : a.s === b.s && a.f === b.f);
+    function more() { while (items.length < idx + 12) { let n; do n = pool[Math.random() * pool.length | 0]; while (pool.length > 1 && same(n, items[items.length - 1])); items.push({ ...n, t: items.length, done: false, miss: 0 }); } }
+    function fresh() { items = endless ? [] : base(); items.forEach((x, i) => { x.t = i; x.done = false; x.miss = 0; }); if (endless) more(); }
     let speed = +(st.gameSpeed || 1); const gap = () => SPEED[speed][1] * (chords ? 1.7 : 1);
-    items.forEach((x, i) => { x.t = i; x.done = false; x.miss = 0; });
     let lastHit = null, clock = -3, last = 0, raf = 0, idx = 0, score = 0, combo = 0, best = 0, first = 0, started = false, paused = false, waitFrom = 0, sparks = [], flash = null, mouse = false, t0 = 0;
     el.innerHTML = `<div class="lhead"><div class="grow"><p class="eyebrow">Ноти летять${lv.by ? ' · ' + esc(lv.by) : ''}</p><h2>${esc(lv.t)}</h2></div><button id="gBack" class="ghost">${lv.back ? '← Назад до пісні' : '← Усі рівні'}</button></div>
-<div class="gamebar"><div><small>Очки</small><b id="gScore">0</b></div><div><small>Серія</small><b id="gCombo">0</b></div><div><small>Нота</small><b id="gProg">0 / ${items.length}</b></div><div class="grow gnow" id="gNow"></div></div>
+<div class="gamebar"><div><small>Очки</small><b id="gScore">0</b></div><div><small>Серія</small><b id="gCombo">0</b></div><div><small>Нота</small><b id="gProg">0</b></div><div class="grow gnow" id="gNow"></div></div>
 <div class="gwrap"><canvas id="gc"></canvas><div class="gover" id="gOver"><button class="main big" id="gGo">▶ Почати</button><p class="mut">${E.on ? 'Я слухаю гітару.' : 'Слух вимкнено: клацай по нотах мишкою (не рахується) або увімкни слух.'}</p></div></div>
 <div class="fb mut" id="fb">Налаштуй гітару, і поїхали.</div>
 <div class="row"><button id="gHear" class="b2"><b>▶ Як звучить</b><small>нота біля лінії (пробіл)</small></button><button id="gPause" class="b2"><b>❚❚ Пауза</b><small>зупинити все</small></button>
-<label class="row">Швидкість <select id="gSpd">${Object.entries(SPEED).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join('')}</select></label><span class="grow"></span><button id="gAgain">↺ Спочатку</button></div>`;
+${lv.endless ? '' : '<label class="row"><input type="checkbox" id="gInf"> ∞ Без кінця</label>'}<label class="row">Швидкість <select id="gSpd">${Object.entries(SPEED).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join('')}</select></label><span class="grow"></span><button id="gAgain">↺ Спочатку</button></div>`;
+    fresh();
     $('gSpd').value = speed; $('gSpd').onchange = () => { const c = clock / gap(); speed = +$('gSpd').value; st.gameSpeed = speed; St.save(); clock = c * gap(); };
     const cv = $('gc'), g = cv.getContext('2d');
     let W = 0, H = 0, dpr = 1;
@@ -65,7 +78,7 @@ ${E.on ? '' : '<div class="note"><b>Слух вимкнено.</b> Щоб гра
     const say = (t, c) => { const f = $('fb'); if (f) { f.innerHTML = t; f.className = 'fb ' + (c || ''); } };
     const cur = () => items[idx];
     function hud() {
-      $('gScore').textContent = score; $('gCombo').textContent = combo ? '×' + combo : '0'; $('gProg').textContent = `${idx} / ${items.length}`;
+      $('gScore').textContent = score; $('gCombo').textContent = combo ? '×' + combo : '0'; $('gProg').textContent = endless ? `${idx}` : `${idx} / ${items.length}`;
       const it = cur(); if (!it) { $('gNow').innerHTML = ''; return; }
       $('gNow').innerHTML = chords ? `Далі акорд <b>${it.c}</b>` : `Далі: <b style="color:${SC[it.s]}">струна ${it.s}</b> · ${it.f ? 'лад ' + it.f + (it.p ? ', ' + Steps.FING[it.p] + ' палець' : '') : 'відкрита'} · ${C.fullName(C.midiAt(it.s, it.f))}`;
     }
@@ -77,8 +90,8 @@ ${E.on ? '' : '<div class="note"><b>Слух вимкнено.</b> Щоб гра
       const y = chords ? H / 2 : laneY(it.s), col = chords ? '#f0b54f' : SC[it.s];
       for (let k = 0; k < 22; k++) sparks.push({ x: hitX(), y, vx: (Math.random() - 0.3) * 260, vy: (Math.random() - 0.5) * 260, life: 0.7, col });
       flash = { txt: heard ? (pts ? '+' + pts : '') + (combo >= 5 ? ' ×' + combo : '') : 'мишкою', y, life: 0.9, col };
-      idx++; waitFrom = 0; hud();
-      if (idx >= items.length) return setTimeout(finish, 700);
+      idx++; waitFrom = 0; if (endless) more(); hud();
+      if (!endless && idx >= items.length) return setTimeout(finish, 700);
       say(heard ? (it.miss ? 'Є! Тепер чисто з першої спроби.' : combo >= 5 ? 'Серія ' + combo + '! Так тримати.' : 'Правильно!') : 'Клацнуто мишкою: не рахується.', heard ? 'ok' : 'mut');
     }
     function wrong(text) { const it = cur(); if (!it) return; it.miss++; combo = 0; hud(); flash = { txt: '✗', y: chords ? H / 2 : laneY(it.s), life: 0.6, col: '#ff8f84' }; say(text, 'bad'); }
@@ -154,21 +167,38 @@ ${E.on ? '' : '<div class="note"><b>Слух вимкнено.</b> Щоб гра
       if (!started || paused || !ready()) return; const r = cv.getBoundingClientRect(), y = e.clientY - r.top, it = cur();
       if (chords || Math.abs(laneY(it.s) - y) < (H - 48) / 12 + 6) { mouse = true; hit(false); }
     };
+    // почати (або почати знову) без мишки: будь-який удар по струнах
+    function arm(delay) { setTimeout(() => { if (!started && E.on && $('gc')) E.listen({ onHit() { if (!started) ($('gOver').querySelector('#gRe') ? again() : start()); } }); }, delay); }
     function start() { $('gOver').hidden = true; started = true; t0 = Date.now(); listen(); hud(); say(E.on ? 'Грай, коли нота підпливе до лінії.' : 'Слух вимкнено: клацай по ноті біля лінії або увімкни слух.', 'mut'); }
     function finish() {
       started = false; E.listen(null);
+      if (endless) {
+        const n = idx, acc = n ? Math.round(first / n * 100) : 0, k = lv.id + ':inf', prev = st.game[k];
+        if (!mouse && n && (!prev || n > prev.n)) { st.game[k] = { n, score, acc }; St.save(); }
+        $('gOver').hidden = false;
+        $('gOver').innerHTML = `<h2 style="margin:0">${n} нот поспіль</h2><p>${mouse ? 'Мишкою: не рахується.' : `Очки: <b>${score}</b> · з першої спроби: <b>${acc}%</b> · найдовша серія: <b>${best}</b>`}</p>
+<p class="mut">${Math.max(1, Math.round((Date.now() - t0) / 60000))} хв${prev && !mouse && n > prev.n ? ' · новий рекорд!' : ''} · зіграй будь-яку ноту, щоб почати знову</p>
+<div class="row" style="justify-content:center"><button class="main big" id="gRe">↺ Ще раз</button><button id="gLv">Інші рівні</button></div>`;
+        $('gRe').onclick = again; $('gLv').onclick = () => U.go(lv.back || 'game'); arm(1500); return;
+      }
       const acc = Math.round(first / items.length * 100), stars = mouse ? 0 : acc >= 90 ? 3 : acc >= 70 ? 2 : 1, prev = st.game[lv.id];
       if (!mouse && lv.id && (!prev || score > prev.score)) { st.game[lv.id] = { stars: Math.max(stars, prev ? prev.stars : 0), score, acc }; St.save(); }
       $('gOver').hidden = false;
       $('gOver').innerHTML = `<h2 style="margin:0">${mouse ? 'Пройдено мишкою' : '★'.repeat(stars) + '☆'.repeat(3 - stars)}</h2>
 <p>${mouse ? 'Очки дають лише за гру на гітарі: увімкни слух і спробуй.' : `Очки: <b>${score}</b> · з першої спроби: <b>${acc}%</b> · найдовша серія: <b>${best}</b>`}</p>
-<p class="mut">${Math.max(1, Math.round((Date.now() - t0) / 60000))} хв${prev && !mouse && score > prev.score ? ' · новий рекорд!' : ''}</p>
+<p class="mut">${Math.max(1, Math.round((Date.now() - t0) / 60000))} хв${prev && !mouse && score > prev.score ? ' · новий рекорд!' : ''} · зіграй будь-яку ноту, щоб почати знову</p>
 <div class="row" style="justify-content:center"><button class="main big" id="gRe">↺ Ще раз</button><button id="gLv">Інші рівні</button></div>`;
-      $('gRe').onclick = again; $('gLv').onclick = () => U.go(lv.back || 'game');
+      $('gRe').onclick = again; $('gLv').onclick = () => U.go(lv.back || 'game'); arm(1500);
     }
-    function again() { items.forEach(x => { x.done = false; x.miss = 0; }); clock = -3; idx = 0; score = combo = best = first = 0; mouse = false; waitFrom = 0; paused = false; $('gPause').firstElementChild.textContent = '❚❚ Пауза'; $('gOver').innerHTML = ''; start(); }
+    function again() { fresh(); clock = -3; idx = 0; score = combo = best = first = 0; mouse = false; waitFrom = 0; paused = false; $('gPause').firstElementChild.textContent = '❚❚ Пауза'; $('gOver').innerHTML = ''; start(); }
     $('gGo').onclick = start;
     $('gAgain').onclick = again;
+    if ($('gInf')) { $('gInf').checked = endless; $('gInf').onchange = () => { endless = st.gameEndless = $('gInf').checked; St.save(); if (started) again(); else { fresh(); hud(); } }; }
+    // у «без кінця» кнопка «Спочатку» стає «Закінчити»: показує, скільки нот поспіль
+    const stopBtn = () => { if ($('gAgain')) $('gAgain').textContent = endless ? '■ Закінчити' : '↺ Спочатку'; };
+    stopBtn(); if ($('gInf')) $('gInf').addEventListener('change', stopBtn);
+    $('gAgain').onclick = () => endless && started ? finish() : again();
+    arm(300);
     $('gBack').onclick = () => U.go(lv.back || 'game');
     $('gPause').onclick = () => { if (!started) return; paused = !paused; $('gPause').firstElementChild.textContent = paused ? '▶ Далі' : '❚❚ Пауза'; say(paused ? 'Пауза.' : 'Поїхали.', 'mut'); };
     $('gHear').onclick = () => { const it = cur(); if (!it) return; chords ? E.strumChord(it.c) : E.pluck(C.midiAt(it.s, it.f)); };

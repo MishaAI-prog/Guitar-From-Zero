@@ -64,6 +64,7 @@ ${self ? `<p class="small mut" style="margin-top:12px">◐ ${self} уроків 
     }, 5000);
     function show() {
       if (clean) { clean(); clean = null; }
+      stopAuto(); E.onAnyHit = null;
       E.listen(null); E.quiet(); scrollTo(0, 0);
       if (k >= tasks.length) return finish();
       const x = tasks[k];
@@ -73,15 +74,15 @@ ${self ? `<p class="small mut" style="margin-top:12px">◐ ${self} уроків 
       const body = $('sBody');
       if (x.type === 'lesson') { clean = player(body, x.l, { session: true, onDone: () => { k++; show(); } }); return; }
       const s = x.type === 'tune' ? { text: 'Спершу налаштуємо гітару. Струни щодня трохи розстроюються, і тоді навіть правильна гра звучить неправильно.', tuner: true } : x.l.steps[x.i];
-      body.innerHTML = `<h2>${x.t}</h2><p class="mut">${esc(x.why)}</p><div class="card" id="stp" style="margin-top:14px"></div><div class="nav"><span class="why" id="why"></span>${x.type === 'review' ? '<button id="skipR">Пропустити</button>' : ''}<button class="main big" id="nextB" disabled>Далі →</button></div>`;
+      body.innerHTML = `<h2>${x.t}</h2><p class="mut">${esc(x.why)}</p><div class="card" id="stp" style="margin-top:14px"></div><div class="nav"><span class="why" id="why"></span>${x.type === 'review' ? '<button id="skipR">Пропустити</button>' : ''}${strumHint(s)}<button class="main big" id="nextB" disabled>Далі →</button></div>`;
       let res = null;
       const o = {
         gate(open, why) { $('nextB').disabled = !open && !res; $('why').textContent = open || res ? '' : why || ''; },
-        pass(r) { res = res === 'ok' ? 'ok' : r; $('nextB').disabled = false; $('why').innerHTML = r === 'ok' ? '<span class="ok">✓ Зараховано</span>' : r === 'self' ? '◐ Позначено: без перевірки слухом' : ''; },
+        pass(r) { res = res === 'ok' ? 'ok' : r; $('nextB').disabled = false; $('why').innerHTML = r === 'ok' ? '<span class="ok">✓ Зараховано</span>' : r === 'self' ? '◐ Позначено: без перевірки слухом' : ''; if (r === 'ok' && (s.tuner || Steps.practical(s))) autoNext(() => $('nextB'), () => $('why')); },
         onNext: null, keys: null
       };
       clean = Steps.mount($('stp'), s, o);
-      bindKeys(o, () => $('nextB'));
+      bindKeys(o, () => $('nextB')); bindStrum(() => $('nextB'), Steps.kindOf(s) === 'read');
       $('nextB').onclick = () => {
         if (o.onNext && !res) o.onNext();
         if (x.type === 'review') { R.grade(st.rep, x.l.id, res === 'ok', today()); if (res === 'ok' && st.done[x.l.id] === 'self') st.done[x.l.id] = 'ok'; St.save(); }
@@ -91,6 +92,7 @@ ${self ? `<p class="small mut" style="margin-top:12px">◐ ${self} уроків 
     }
     function finish(early) {
       if (clean) { clean(); clean = null; }
+      stopAuto(); E.onAnyHit = null;
       clearInterval(timer); E.listen(null); St.save();
       const n = nextLesson(), m = Math.max(1, Math.round((Date.now() - t0) / 60000));
       el.innerHTML = `<div class="fin"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24" fill="none" stroke="var(--ok)" stroke-width="3"/><path d="M15 27l7 7 15-16" fill="none" stroke="var(--ok)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" pathLength="100"/></svg>
@@ -100,7 +102,7 @@ ${n ? `<p>Наступного разу: <b>${esc(n.t)}</b></p>` : ''}<p class="
       $('home').onclick = () => U.go('today');
     }
     show();
-    return () => { clearInterval(timer); if (clean) clean(); };
+    return () => { clearInterval(timer); stopAuto(); E.onAnyHit = null; if (clean) clean(); };
   };
 
   // клавіші: Enter - далі, пробіл - зразок
@@ -115,18 +117,46 @@ ${n ? `<p>Наступного разу: <b>${esc(n.t)}</b></p>` : ''}<p class="
     addEventListener('keydown', keyH);
   }
 
+  // ---------- Без мишки ----------
+  // 1) Крок, який я почув («зараховано»), сам переходить далі через 3 с (можна зупинити).
+  // 2) На кроках, де треба лише прочитати, «Далі» - це три удари по струнах за 2 секунди.
+  let autoT = null, strumH = [];
+  const stopAuto = () => { clearTimeout(autoT); autoT = null; };
+  function autoNext(nextBtn, why) {
+    stopAuto(); if (st.autoNext === false) return;
+    let n = 3;
+    const tick = () => {
+      const b = nextBtn(), w = why(); if (!b || !w || b.disabled) return stopAuto();
+      if (!n) { stopAuto(); return b.click(); }
+      w.innerHTML = `<span class="ok">✓ Зараховано</span> · далі через ${n} с <button class="ghost" id="autoStop">Зачекати</button>`;
+      $('autoStop').onclick = () => { stopAuto(); w.innerHTML = '<span class="ok">✓ Зараховано</span>'; };
+      n--; autoT = setTimeout(tick, 1000);
+    };
+    tick();
+  }
+  function bindStrum(nextBtn, readOnly) {
+    strumH = []; const t0 = Date.now();
+    E.onAnyHit = readOnly ? now => {
+      const b = nextBtn(); if (!b || b.disabled || Date.now() - t0 < 2000) return;
+      strumH = strumH.filter(t => now - t < 2).concat(now);
+      if (strumH.length >= 3) { strumH = []; b.click(); }
+    } : null;
+  }
+  const strumHint = s => Steps.kindOf(s) === 'read' && !s.check && E.on ? '<span class="small mut" style="margin-right:8px">або тричі вдар по струнах</span>' : '';
+
   // ---------- Програвач уроку ----------
   function player(el, l, opt) {
     let i = opt.step !== undefined ? opt.step : firstOpen(l), clean = null;
     function show() {
       if (clean) { clean(); clean = null; }
+      stopAuto(); E.onAnyHit = null;
       E.listen(null); E.quiet();
       const s = l.steps[i], k = key(l, i), had = st.pass[k];
       el.innerHTML = `<div class="lhead"><div class="grow"><p class="eyebrow">${esc(l.stage)}${l.by ? ' · ' + esc(l.by) : ''}</p><h2>${esc(l.t)}</h2><p class="mut">${esc(l.goal || '')}</p></div>
 ${opt.session ? '' : '<button id="toCourse" class="ghost">← Усі уроки</button>'}</div>
 <div class="steps">${l.steps.map((_, j) => { const p = st.pass[key(l, j)]; return `<i class="${j === i ? 'c' : p === 'self' ? 'u' : p ? 'd' : ''}" title="Крок ${j + 1}"></i>`; }).join('')}</div>
 <div class="card" id="stp"></div>
-<div class="nav"><button id="prevB" ${i ? '' : 'disabled'}>← Назад</button><span class="why" id="why"></span><button class="main big" id="nextB">${i + 1 < l.steps.length ? 'Далі →' : 'Завершити урок'}</button></div>
+<div class="nav"><button id="prevB" ${i ? '' : 'disabled'}>← Назад</button><span class="why" id="why"></span>${strumHint(s)}<button class="main big" id="nextB">${i + 1 < l.steps.length ? 'Далі →' : 'Завершити урок'}</button></div>
 <p class="src">Крок ${i + 1} з ${l.steps.length} · Джерела: ${U.srcLinks(SRC, l.src)}</p>`;
       if ($('toCourse')) $('toCourse').onclick = () => U.go('course');
       let res = null;
@@ -136,11 +166,12 @@ ${opt.session ? '' : '<button id="toCourse" class="ghost">← Усі уроки<
           res = r; const prev = st.pass[k]; st.pass[k] = prev === 'ok' || r === 'ok' ? 'ok' : prev === 'read' && r === 'self' ? 'self' : r; St.save();
           $('nextB').disabled = false; $('why').innerHTML = r === 'ok' ? '<span class="ok">✓ Зараховано: я це почув</span>' : r === 'self' ? '◐ Позначено: без перевірки слухом' : '';
           el.querySelectorAll('.steps i')[i].className = 'c';
+          if (r === 'ok' && Steps.practical(s)) autoNext(() => $('nextB'), () => $('why'));
         },
         onNext: null, keys: null
       };
       clean = Steps.mount($('stp'), s, o);
-      bindKeys(o, () => $('nextB'));
+      bindKeys(o, () => $('nextB')); bindStrum(() => $('nextB'), Steps.kindOf(s) === 'read');
       $('prevB').onclick = () => { i--; show(); };
       $('nextB').onclick = () => {
         if (!res && o.onNext) o.onNext();
@@ -153,7 +184,7 @@ ${opt.session ? '' : '<button id="toCourse" class="ghost">← Усі уроки<
       };
     }
     show();
-    return () => { if (clean) clean(); };
+    return () => { stopAuto(); E.onAnyHit = null; if (clean) clean(); };
   }
   function doneScreen(el, l) {
     const n = nextLesson(), self = st.done[l.id] === 'self';

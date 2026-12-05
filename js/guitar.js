@@ -33,11 +33,13 @@
 <label class="row" style="margin-top:10px">Куди грати звук програми <select id="outS"><option value="">як у Windows</option></select></label>
 <div class="row" style="margin-top:6px"><button id="outT">▶ Перевірити звук</button></div>
 <p class="small mut">Це вибір лише для програми, Windows не змінюється. Якщо не чуєш зразків: вибери тут динаміки комп'ютера, або встав навушники в гніздо PHONES на коробочці й прокрути ручку PHONES вправо.</p>
+<label class="row" style="margin-top:10px"><input type="checkbox" id="autoN"> Сам переходити далі, коли я почув, що крок вийшов (через 3 с)</label>
 <label class="row" style="margin-top:10px">Гучність зразків <input type="range" id="vol" min="0.1" max="1.5" step="0.05" value="${st.vol}"></label>
 <div class="note" id="hearNow">${E.on ? 'Слух увімкнено. Зіграй струну.' : 'Слух поки вимкнено.'}</div></div></div>
 <div class="card" style="margin-top:16px"><h3 style="margin-top:0">Без коробочки</h3><p>Можна й через мікрофон ноутбука, але він чує гірше: шум, кімнату, голос. Тоді грай ближче до мікрофона, у тиші, а метроном слухай у навушниках.</p></div>`;
     $('boost').value = st.boost; $('boost').onchange = () => E.setBoost($('boost').value);
     $('vol').oninput = () => E.setVol(+$('vol').value);
+    $('autoN').checked = st.autoNext !== false; $('autoN').onchange = () => { st.autoNext = $('autoN').checked; St.save(); };
     E.outputs().then(list => { const s = $('outS'); if (!s) return; list.filter(d => d.deviceId !== 'default').forEach((d, i) => s.add(new Option(d.label || 'Вихід ' + (i + 1), d.deviceId))); s.value = st.out; if (s.value !== st.out) s.value = ''; }).catch(() => {});
     $('outS').onchange = () => { E.setOut($('outS').value); E.pluck(C.OPEN[1]); };
     $('outT').onclick = () => E.playNotes([[6, 0], [5, 0], [4, 0], [3, 0], [2, 0], [1, 0]], 0.35);

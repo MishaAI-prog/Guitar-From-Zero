@@ -7,6 +7,7 @@
   const ag = { t: 0, end: 0, pk: 0 }, lv = { t: 0, end: 0, pk: 0, top: 0 };
   const ui = { status() {}, level() {}, state() {}, devices() {} };
   const tones = {};
+  let anyHit = null; // удар по струнах на будь-якому екрані (керування без мишки)
 
   // Куди грати звук програми: вибір лише для програми (Windows не змінюємо). '' - як у Windows.
   const applyOut = () => { if (ac && ac.setSinkId) ac.setSinkId(st.out || '').catch(() => { if (st.out) { st.out = ''; St.save(); ac.setSinkId('').catch(() => {}); } }); };
@@ -62,7 +63,7 @@
       // У UMC202HD два входи, а гітара лише в одному. Якщо змішати обидва канали, звук стає вдвічі тихішим,
       // тому слухаємо той канал, де справді гучніше (зазвичай вхід 1).
       const sp = ac.createChannelSplitter(2); src.connect(sp); mono = ac.createGain(); useCh = 0;
-      chs = [0, 1].map(i => { const a = ac.createAnalyser(), g = ac.createGain(); a.fftSize = 1024; g.gain.value = i ? 0 : 1; sp.connect(a, i); sp.connect(g, i); g.connect(mono); return { a, g, b: new Float32Array(1024), e: 0, n: 1 }; });
+      chs = [0, 1].map(i => { const a = ac.createAnalyser(), g = ac.createGain(); a.fftSize = 1024; g.gain.value = i ? 0 : 1; sp.connect(a, i); sp.connect(g, i); g.connect(mono); return { a, g, b: new Float32Array(1024), e: 0, n: 0 }; }); // n = 0: шум ще невідомий
       an = ac.createAnalyser(); an.fftSize = 4096; buf = new Float32Array(4096);
       an2 = ac.createAnalyser(); an2.fftSize = 16384; buf2 = new Float32Array(16384);
       an3 = ac.createAnalyser(); an3.fftSize = 32768; buf3 = new Float32Array(32768); // довгий шматок звуку для тюнера
@@ -138,7 +139,7 @@
   function pickCh() {
     if (chs.length < 2) return;
     // n - шум цього каналу в тиші: падає одразу, росте повільно; повна цифрова тиша не рахується
-    chs.forEach(c => { c.a.getFloatTimeDomainData(c.b); const r = C.rms(c.b); c.e = c.e * 0.92 + r * 0.08; if (r > 1e-6) c.n = r < c.n ? r : c.n * 1.003; });
+    chs.forEach(c => { c.a.getFloatTimeDomainData(c.b); const r = C.rms(c.b); c.e = c.e * 0.92 + r * 0.08; if (r > 1e-6) c.n = !c.n || r < c.n ? r : c.n * 1.003; });
     const o = 1 - useCh;
     if (chs[o].e > 1.3 * chs[useCh].e && chs[o].e > 1e-5) { useCh = o; chs.forEach((c, i) => { c.g.gain.value = i === o ? 1 : 0; }); }
   }
@@ -160,6 +161,7 @@
     if (onset) {
       onsetAt = now; heardAt = Date.now(); th = []; nt = { on: now, cand: null, n: 0, used: null, mix: 0, track: false };
       if (L && L.onHit) L.onHit(now);
+      if (anyHit) anyHit(now);
       if (L && L.onChord) chordAt = now + 0.45;
     }
     if (!L || now < muteUntil) return;
@@ -211,6 +213,7 @@
   window.Ear = {
     ui, start, stop, ctx, setOut, outputs, pluck, playNotes, strumChord, click, quiet, mute, setVol, setBoost, long, recSelf, recordRaw,
     listen(x) { L = x || null; nt = { on: ac ? ac.currentTime : 0, cand: null, n: 0, used: null, mix: 0, track: false }; th = []; chordAt = 0; },
+    set onAnyHit(f) { anyHit = f; },
     get on() { return !!an; }, get rate() { return ac ? ac.sampleRate : 48000; }, get now() { return ac ? ac.currentTime : 0; },
     get audio() { return ctx(); }, timers: () => timers
   };
