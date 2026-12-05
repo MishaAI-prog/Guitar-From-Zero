@@ -11,7 +11,7 @@
   E.ui.state = on => { document.body.classList.toggle('hear', on); $('mic').textContent = on ? 'Вимкнути слух' : 'Увімкнути слух'; $('mic').classList.toggle('on', on); $('mic').classList.toggle('main', !on); if (!on) $('dev').hidden = true; };
   E.ui.devices = list => { $('dev').replaceChildren(...list.map(d => new Option(d.name, d.id, false, d.on))); $('dev').hidden = list.length < 2; };
   $('mic').onclick = () => E.on ? E.stop() : E.start();
-  $('dev').onchange = () => E.start($('dev').value);
+  $('dev').onchange = () => { st.devPick = true; St.save(); E.start($('dev').value); };
 
   document.querySelectorAll('nav [data-go]').forEach(b => { b.onclick = () => U.go(b.dataset.go); });
   // тема

@@ -54,3 +54,13 @@ for (const c in BD.ROOT) assert.strictEqual(C.nameOf(BD.ROOT[c]), c.replace('m',
 assert.strictEqual(BD.at(8, ['Em', 'Am'], 'rock').chord, 'Em'); assert.strictEqual(BD.at(16, ['Em', 'Am'], 'rock').chord, 'Am'); assert.strictEqual(BD.at(6, ['Em'], 'rock').count, 4);
 assert.strictEqual(WV.encode([new Float32Array(10)], 48000).byteLength, 64); assert.strictEqual(WV.TOTAL, 38);
 console.log('OK: повторення, гурт, запис');
+// Товста струна з тихими непарними обертонами: без підказки можна почути октавою вище,
+// з підказкою «чекаю струну 6» маємо почути саме E2. Справжня E3 (струна 4, лад 2) так і лишається E3.
+{
+  const add = (f, amps, B) => { const x = new Float32Array(4096); let s = 3; for (let i = 0; i < x.length; i++) { const t = i / 48000; let v = 0; amps.forEach((a, k) => { const h = k + 1; v += a * Math.sin(2 * Math.PI * f * h * Math.sqrt(1 + B * h * h) * t + h); }); s = s * 16807 % 2147483647; x[i] = 0.1 * v + 0.0003 * (s / 1073741824 - 1); } return x; };
+  const lowE = add(82.41, [0.05, 1, 0.1, 0.7, 0.08, 0.3, 0.05, 0.2], 1e-4), e3 = add(164.8, [1, 0.6, 0.4, 0.3, 0.2], 3e-5);
+  assert.strictEqual(Math.round(C.midiOf(C.listen(lowE, 48000, 40).f)), 40, 'E2 з підказкою');
+  assert.strictEqual(Math.round(C.midiOf(C.listen(e3, 48000, 40).f)), 52, 'E3 лишається E3');
+  assert.strictEqual(Math.round(C.midiOf(C.listen(add(82.41, [1, 0.8, 0.6, 0.4, 0.3], 1e-4), 48000).f)), 40, 'звичайна E2');
+  console.log('OK: октава товстої струни');
+}

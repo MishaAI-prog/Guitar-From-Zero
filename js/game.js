@@ -48,7 +48,7 @@ ${E.on ? '' : '<div class="note"><b>Слух вимкнено.</b> Щоб гра
     const items = chords ? lv.chords().map(c => ({ c })) : lv.notes().map(([s, f, p]) => ({ s, f, p }));
     let speed = +(st.gameSpeed || 1); const gap = () => SPEED[speed][1] * (chords ? 1.7 : 1);
     items.forEach((x, i) => { x.t = i; x.done = false; x.miss = 0; });
-    let clock = -3, last = 0, raf = 0, idx = 0, score = 0, combo = 0, best = 0, first = 0, started = false, paused = false, waitFrom = 0, sparks = [], flash = null, mouse = false, t0 = 0;
+    let lastHit = null, clock = -3, last = 0, raf = 0, idx = 0, score = 0, combo = 0, best = 0, first = 0, started = false, paused = false, waitFrom = 0, sparks = [], flash = null, mouse = false, t0 = 0;
     el.innerHTML = `<div class="lhead"><div class="grow"><p class="eyebrow">Ноти летять${lv.by ? ' · ' + esc(lv.by) : ''}</p><h2>${esc(lv.t)}</h2></div><button id="gBack" class="ghost">${lv.back ? '← Назад до пісні' : '← Усі рівні'}</button></div>
 <div class="gamebar"><div><small>Очки</small><b id="gScore">0</b></div><div><small>Серія</small><b id="gCombo">0</b></div><div><small>Нота</small><b id="gProg">0 / ${items.length}</b></div><div class="grow gnow" id="gNow"></div></div>
 <div class="gwrap"><canvas id="gc"></canvas><div class="gover" id="gOver"><button class="main big" id="gGo">▶ Почати</button><p class="mut">${E.on ? 'Я слухаю гітару.' : 'Слух вимкнено: клацай по нотах мишкою (не рахується) або увімкни слух.'}</p></div></div>
@@ -71,7 +71,7 @@ ${E.on ? '' : '<div class="note"><b>Слух вимкнено.</b> Щоб гра
     }
     function hit(heard) {
       const it = cur(); if (!it) return;
-      it.done = true; if (!it.miss) first++;
+      it.done = true; if (!it.miss) first++; if (!chords) lastHit = { m: C.midiAt(it.s, it.f), t: Date.now() };
       combo = it.miss ? 0 : combo + 1; best = Math.max(best, combo);
       const pts = heard ? (it.miss ? 5 : 10 * (1 + Math.floor(combo / 5))) : 0; score += pts;
       const y = chords ? H / 2 : laneY(it.s), col = chords ? '#f0b54f' : SC[it.s];
@@ -87,9 +87,11 @@ ${E.on ? '' : '<div class="note"><b>Слух вимкнено.</b> Щоб гра
     function listen() {
       if (chords) E.listen({ onChord(v) { if (!started || paused || !ready()) return; const r = S.judgeChord(v, cur().c); r.ok ? hit(true) : wrong(r.text); } });
       else E.listen({
+        expect: () => cur() ? C.midiAt(cur().s, cur().f) : null,
         onNote(m, near, n) {
           if (!started || paused || !cur()) return false;
-          if (!ready()) { if (n >= 6) { say('Зарано: зачекай, поки нота підпливе до лінії.', 'mut'); return true; } return false; }
+          if (!ready()) { if (lastHit && Date.now() - lastHit.t < 2500 && (near - lastHit.m) % 12 === 0) return false; // ще дзвенить попередня нота
+            if (n >= 6) { say('Зарано: зачекай, поки нота підпливе до лінії.', 'mut'); return true; } return false; }
           const it = cur(), r = C.judge(m, it.s, it.f);
           if (r.ok && n >= 4) { hit(true); return true; }
           if (!r.ok && n >= 8) { wrong(r.text); return true; }

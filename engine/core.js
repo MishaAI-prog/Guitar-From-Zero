@@ -46,14 +46,30 @@
   }
   // Обережний слух: або впевнена нота, або чесне «не впевнений».
   // Обертони справжньої струни трохи «розтягнуті» (B). Шукаємо f і B, які пояснюють найбільше звуку.
-  function listen(buf, rate) {
-    const f0 = detect(buf, rate); if (!f0) return { f: null, why: 'mix' };
+  // hint - нота, яку зараз чекаємо (midi), щоб розрізнити товсту струну і ту саму ноту на октаву вище.
+  function listen(buf, rate, hint) {
+    let f0 = detect(buf, rate); if (!f0) return { f: null, why: 'mix' };
     const N = buf.length, re = new Float64Array(N), im = new Float64Array(N), bin = rate / N, half = N >> 1, P = new Float64Array(half + 1);
     for (let i = 0; i < N; i++) re[i] = buf[i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / N));
     fft(re, im);
     let all = 0; const from = Math.floor(70 / bin), to = Math.min(half, Math.floor(Math.min(6000, f0 * 12.5) / bin));
     for (let k = from; k <= to; k++) all += P[k] = re[k] * re[k] + im[k] * im[k];
     const near = (fr, w) => { const c = Math.round(fr / bin); let a = 0; for (let k = c - w; k <= c + w; k++) a += P[k] || 0; return a; };
+    // Помилка на октаву: у товстої струни основний тон і непарні обертони бувають дуже тихі, і висота «подвоюється».
+    // Якщо на f0/2, 3f0/2, 5f0/2... є справжні піки (вищі за шум поруч), то грає нижча нота.
+    let sub = false;
+    if (f0 / 2 >= 74) {
+      const h0 = f0 / 2; let odd = 0, even = 0, pk = 0;
+      for (const h of [1, 3, 5, 7]) {
+        const c = Math.round(h0 * h / bin); if (c + 7 > half) break;
+        let top = 0; for (let k = c - 1; k <= c + 1; k++) top = Math.max(top, P[k]);
+        const fl = Math.min(P[c - 4], P[c - 3], P[c + 3], P[c + 4]) + 1e-12; // шум між обертонами
+        odd += near(h0 * h, 1); if (top > fl * 8) pk++;
+      }
+      for (let h = 1; h <= 4; h++) even += near(f0 * h, 1);
+      const r = even ? odd / even : 0, want = hint ? Math.abs(1200 * Math.log2(f0 / (2 * freqOf(hint)))) < 250 : false;
+      if (pk >= 2 && (r > 0.03 || (want && r > 0.004))) { f0 = h0; sub = true; }
+    }
     let best = { e: -1 };
     for (const d of [0, -10, -20, -32]) for (const B of [0, 3e-5, 1e-4, 2e-4, 4e-4]) {
       const f = f0 * Math.pow(2, d / 1200); let e = 0;
@@ -62,9 +78,9 @@
     }
     const share = all ? best.e / all : 0, E = []; let f = best.f, sum = 0;
     for (let h = 1; h <= 10 && f * h < 6000; h++) sum += E[h] = near(f * h * Math.sqrt(1 + best.B * h * h), 2);
-    for (const m of [2, 3, 4, 5]) { let x = 0; for (let h = m; h < E.length; h += m) x += E[h] || 0; if (sum && x > sum * 0.985) return { f: null, why: 'mix', clean: share }; }
+    for (const m of [2, 3, 4, 5]) { if (sub && m === 2) continue; let x = 0; for (let h = m; h < E.length; h += m) x += E[h] || 0; if (sum && x > sum * 0.985) return { f: null, why: 'mix', clean: share }; }
     const g = h => (E[h] || 0) / (sum || 1);
-    if (f < 76 || g(1) + g(2) < 0.02 || (f < 600 && g(1) + g(5) + g(7) < 0.02)) return { f: null, why: 'mix', clean: share }; // спільний «підзвук» двох струн
+    if (f < 76 || g(1) + g(2) < 0.02 || (!sub && f < 600 && g(1) + g(5) + g(7) < 0.02)) return { f: null, why: 'mix', clean: share }; // спільний «підзвук» двох струн
     // точна висота: вершина першого досить сильного обертона
     const h = f0 < 130 && g(2) > 0.02 ? 2 : g(1) > 0.02 ? 1 : 2, w0 = f0 * h / bin; let k = Math.round(w0); for (let q = Math.floor(w0) - 1; q <= Math.ceil(w0) + 1; q++) if (P[q] > P[k]) k = q;
     const a = 0.5 * Math.log(P[k - 1] + 1e-20), b = 0.5 * Math.log(P[k] + 1e-20), c = 0.5 * Math.log(P[k + 1] + 1e-20), fine = (k + 0.5 * (a - c) / (a - 2 * b + c)) * bin / h;

@@ -62,6 +62,7 @@ ${s.check ? `<h3>Перевір себе</h3><p class="eyes">Цього я не 
     }
     function listen() {
       E.listen({
+        expect: () => i < list.length ? C.midiAt(list[i][0], list[i][1]) : null,
         onNote(mid, near, n) {
           if (playing || i >= list.length) return false;
           const [sv, fv] = list[i], r = C.judge(mid, sv, fv);
@@ -240,7 +241,9 @@ ${[-50, -25, 0, 25, 50].map(c => { const a = (c * 1.4 - 90) * Math.PI / 180; ret
     }
     const reset = () => { $('pin').style.transform = 'rotate(0deg)'; $('ct').textContent = 'зіграй відкриту струну'; el.querySelector('.tun').classList.remove('hit'); };
     const setPin = c => { $('pin').style.transform = `rotate(${Math.max(-70, Math.min(70, c * 1.4))}deg)`; $('ct').textContent = Math.abs(c) > 300 ? 'дуже далеко' : (c > 0 ? '+' : '') + c + ' центів'; };
-    E.listen({ onTune(m) {
+    E.listen({ expect: () => C.OPEN[cur], onTune(m) {
+      // Товста струна іноді чутна на октаву вище. Для налаштування це та сама нота, центи ті самі.
+      if (Math.abs(m - C.OPEN[cur] - 12) < 1.5) m -= 12;
       const a = C.tuneAdvice(m, cur); setPin(a.cents); el.querySelector('.tun').classList.toggle('hit', a.state === 'ok');
       // Підказка, якщо, схоже, грає інша струна: тоді нічого не крутимо.
       const other = [1, 2, 3, 4, 5, 6].find(k => k !== cur && Math.abs(m - C.OPEN[k]) < 0.3);

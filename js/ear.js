@@ -57,13 +57,18 @@
       stream = s; src = ac.createMediaStreamSource(s);
       an = ac.createAnalyser(); an.fftSize = 4096; buf = new Float32Array(4096);
       an2 = ac.createAnalyser(); an2.fftSize = 16384; buf2 = new Float32Array(16384);
-      const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 70;
+      const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 50; // нижче за найтовщу струну (82 Гц), щоб не глушити її
       gain = ac.createGain(); gain.gain.value = st.boost === 'a' ? st.autoG : +st.boost;
       src.connect(hp); hp.connect(gain); gain.connect(an); gain.connect(an2);
       floor = 1; ui.state(true); ui.status('Я слухаю. Зіграй, і смужка рухатиметься', '');
       const list = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
       if (mine !== session) return false;
-      const cur = s.getAudioTracks()[0].getSettings().deviceId; st.dev = cur || ''; St.save();
+      const cur = s.getAudioTracks()[0].getSettings().deviceId;
+      // Якщо людина сама не вибирала вхід, беремо звукову коробочку UMC202HD, а не мікрофон ноутбука.
+      const umc = list.find(d => /umc|behringer/i.test(d.label));
+      if (!id && !st.devPick && umc && umc.deviceId !== cur) return start(umc.deviceId);
+      st.dev = cur || ''; St.save();
+      const me = list.find(d => d.deviceId === cur); if (me && me.label) ui.status('Я слухаю: ' + me.label.replace(/^.*\((.*)\).*$/, '$1') + '. Зіграй, і смужка рухатиметься', '');
       ui.devices(list.map((d, i) => ({ id: d.deviceId, name: d.label || 'Вхід ' + (i + 1), on: d.deviceId === cur })));
       return true;
     } catch (e) {
@@ -75,7 +80,7 @@
 
   // точна висота для тюнера: середнє з кількох вимірів, без стрибків
   function tuneHear() {
-    const q = C.listen(buf, ac.sampleRate); let f = q.f;
+    const q = C.listen(buf, ac.sampleRate, L && L.expect ? L.expect() : null); let f = q.f;
     if (!f) { f = C.detect(buf, ac.sampleRate); if (!f || f >= 76) return null; }
     const now = ac.currentTime, m = C.midiOf(f);
     th = th.filter(x => now - x[0] < 0.45 && Math.abs(x[1] - m) < 1); th.push([now, m]);
@@ -124,13 +129,13 @@
     if (L.onTune) { if (v >= st.gate) { const m = tuneHear(); if (m !== null) L.onTune(m); } return; }
     if (!L.onNote) return;
     if (v < st.gate) { nt.cand = null; nt.n = 0; return; }
-    const q = C.listen(buf, ac.sampleRate);
+    const q = C.listen(buf, ac.sampleRate, L.expect ? L.expect() : null);
     if (!q.f) { nt.n = 0; if (now - nt.on > 0.25 && ++nt.mix === 14 && nt.used === null && L.onUnsure) L.onUnsure(); return; }
     nt.mix = 0;
     const m = C.midiOf(q.f), near = Math.round(m);
     if (nt.track && L.onTrack) L.onTrack(m);
     if (near === nt.cand) nt.n++; else { nt.cand = near; nt.n = 1; }
-    if (nt.n < 4 || now - nt.on < 0.12 || near === nt.used) return;
+    if (nt.n < 4 || now - nt.on < 0.12 || near === nt.used || (nt.used !== null && Math.abs(near - nt.used) === 12)) return; // та сама струна ще дзвенить
     if (L.onNote(m, near, nt.n, now - nt.on)) { nt.used = near; nt.track = true; }
   }
   setInterval(tick, 40);
