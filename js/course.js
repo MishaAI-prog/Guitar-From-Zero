@@ -30,6 +30,8 @@
     sLub: ['MyChords: «Люби меня, люби»', 'https://mychords.net/ru/keer/280348-keer-lyubi-menya-lyubi.html'],
     sFive: ['AmDm: «5»', 'https://amdm.ru/akkordi/pyrokinesis/164000/5/'],
     ode: ['Wikipedia: «Ода до радості»', 'https://en.wikipedia.org/wiki/Ode_to_Joy'],
+    omc: ['JustinGuitar: One Minute Changes', 'https://justinguitar.com/guitar-lessons/one-minute-changes-exercise-b1-110'],
+    omc2: ["D'Addario: зміна акордів за хвилину", 'https://www.daddario.com/the-lesson-room/guitar/electric-guitar/play/beginner/lesson-15-one-minute-chord-changing-exercise'],
     umc: ['Behringer: інструкція UMC202HD', 'https://www.markertek.com/Attachments/Manuals/Behringer/UMC202HD-Manual.pdf']
   };
   const p = (text, art, check) => ({ text, art, check });

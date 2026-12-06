@@ -13,7 +13,7 @@
     notes: {},    // 'струна-лад' -> [вийшло, ні]
     ear: null,    // перевірка слуху: { day, ok }
     level: null,  // остання перевірка гучності: { day, ok }
-    gate: 0.004, boost: 'a', autoG: 1, vol: 0.9, theme: 'dark', dev: '', seen: false, skipSong: {}, tuneAuto: true, out: '', legendSeen: false, autoNext: true, gameEndless: false, mon: false, monVol: 1, newsSeen: ''
+    gate: 0.004, boost: 'a', autoG: 1, vol: 0.9, theme: 'dark', dev: '', seen: false, skipSong: {}, tuneAuto: true, out: '', legendSeen: false, autoNext: true, gameEndless: false, mon: false, monVol: 1, newsSeen: '', amp: 'clean', rev: false, lat: 0, oneMin: {}, guessLv: 'open', warmBpm: 60
   });
   let st = blank();
   try {
@@ -23,6 +23,9 @@
   // Зі старої версії беремо лише вивчений звук струн: він стосується гітари, а не уроків.
   try { if (!Object.keys(st.str).length) { const o = JSON.parse(localStorage.getItem('guitar-stats') || '{}'); if (o.str && typeof o.str === 'object') st.str = o.str; } } catch (e) {}
   if (!['a', '1', '4', '12', '35'].includes(st.boost)) st.boost = 'a';
+  if (!['clean', 'warm', 'drive'].includes(st.amp)) st.amp = 'clean';
+  if (!(st.lat >= 0 && st.lat <= 600)) st.lat = 0;
+  if (!(st.warmBpm >= 40 && st.warmBpm <= 200)) st.warmBpm = 60;
   for (const [k, v, hi] of [['gate', 0.004, 0.03], ['vol', 0.9, 1.5], ['autoG', 1, 40], ['monVol', 1, 8]]) if (!(st[k] > 0 && st[k] <= hi)) st[k] = v;
 
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };

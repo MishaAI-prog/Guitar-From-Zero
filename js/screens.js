@@ -216,10 +216,11 @@ ${stages.map(sg => { const ls = L.filter(l => l.stage === sg), d = ls.filter(l =
 
   // ---------- Тюнер і метроном ----------
   U.screens.tools = (el, tab) => {
-    el.innerHTML = `<h2>Тюнер і метроном</h2><div class="tabs" id="tt"></div><div id="tb"></div>`;
+    const P = window.Practice;
+    el.innerHTML = `<h2>Тюнер і метроном</h2><div class="tabs" id="tt"></div><div id="toolB"></div>`;
     let clean = null;
-    const pick = t => { if (clean) clean(); clean = null; E.listen(null); E.quiet(); clean = ({ tuner: tunerTab, metro: metroTab, chords: chordsTab, band: bandTab })[t]($('tb')); };
-    U.tabs($('tt'), [['tuner', 'Тюнер'], ['metro', 'Метроном'], ['chords', 'Акорди'], ['band', 'Гра з гуртом']], tab || 'tuner', pick);
+    const pick = t => { if (clean) clean(); clean = null; E.listen(null); E.quiet(); clean = ({ tuner: tunerTab, metro: metroTab, chords: chordsTab, band: bandTab, switch: P.switchTab, warm: P.warmTab, guess: P.guessTab })[t]($('toolB')); };
+    U.tabs($('tt'), [['tuner', 'Тюнер'], ['metro', 'Метроном'], ['chords', 'Акорди'], ['switch', 'Переходи акордів'], ['warm', 'Розминка'], ['guess', 'Вгадай на слух'], ['band', 'Гра з гуртом']], tab || 'tuner', pick);
     pick(tab || 'tuner');
     return () => { if (clean) clean(); };
   };
@@ -233,7 +234,8 @@ ${stages.map(sg => { const ls = L.filter(l => l.stage === sg), d = ls.filter(l =
 <input type="range" id="mr" min="40" max="200" value="70" style="width:min(520px,100%)"><div class="beats" id="mbt">${[1, 2, 3, 4].map(k => `<i>${k}</i>`).join('')}</div>
 <div class="row" style="justify-content:center"><button id="m-" >−5</button><button class="main big" id="mg">▶ Старт</button><button id="m+">+5</button></div>
 <label class="row" style="justify-content:center;margin-top:14px"><input type="checkbox" id="acc"> Поступово прискорювати: +4 кожні 8 тактів, до <select id="to">${[100, 120, 140, 160].map(v => `<option>${v}</option>`).join('')}</select></label></div>
-<p class="mut small" style="margin-top:12px">Метроном не слухає твою гру: він просто тримає рівний темп. Почни повільно, тоді прискорюйся.</p>`;
+<p class="mut small" style="margin-top:12px">Метроном не слухає твою гру: він просто тримає рівний темп. Почни повільно, тоді прискорюйся.</p><div id="latB"></div>`;
+    window.Practice.latencyBox($('latB'));
     const set = v => { bpm = Math.max(40, Math.min(200, v)); $('mr').value = bpm; $('mb').textContent = bpm; };
     $('mr').oninput = () => set(+$('mr').value); $('m-').onclick = () => set(bpm - 5); $('m+').onclick = () => set(bpm + 5);
     const light = k => el.querySelectorAll('#mbt i').forEach((x, j) => x.classList.toggle('on', j === k));
@@ -242,7 +244,7 @@ ${stages.map(sg => { const ls = L.filter(l => l.stage === sg), d = ls.filter(l =
       if (on) return stop(); on = true; $('mg').textContent = '■ Стоп'; const ac = E.audio; next = ac.currentTime + 0.1; n = 0; bars = 0;
       timer = setInterval(() => {
         while (next < ac.currentTime + 0.15) {
-          const beat = n % 4, t = next; E.click(t, beat === 0); setTimeout(() => light(beat), Math.max(0, (t - ac.currentTime) * 1000));
+          const beat = n % 4, t = next; E.click(t, beat === 0); setTimeout(() => light(beat), Math.max(0, (t - ac.currentTime) * 1000 + st.lat)); // + затримка навушників, щоб мітка світилася разом із клацанням
           if (beat === 3) { bars++; if ($('acc').checked && bars % 8 === 0 && bpm < +$('to').value) set(Math.min(+$('to').value, bpm + 4)); }
           n++; next += 60 / bpm;
         }
@@ -279,7 +281,7 @@ ${stages.map(sg => { const ls = L.filter(l => l.stage === sg), d = ls.filter(l =
       timer = setInterval(() => {
         while (next < ac.currentTime + 0.2) {
           const a = B.at(n, seq, style()); a.play.forEach(x => pl.hit(x, next, a.chord)); const at = n, when = next;
-          setTimeout(() => { if (!$('bc')) return; if (at < 8) { $('cnt').textContent = a.count ? 'Рахунок: ' + a.count : ''; return; } if (a.e === 0) { $('bc').textContent = a.chord; $('nx').textContent = 'далі ' + a.next; $('brd').innerHTML = A.board(Steps.shape(a.chord), null, true); $('cnt').textContent = 'Такт ' + (a.bar + 1); } }, Math.max(0, (when - ac.currentTime) * 1000));
+          setTimeout(() => { if (!$('bc')) return; if (at < 8) { $('cnt').textContent = a.count ? 'Рахунок: ' + a.count : ''; return; } if (a.e === 0) { $('bc').textContent = a.chord; $('nx').textContent = 'далі ' + a.next; $('brd').innerHTML = A.board(Steps.shape(a.chord), null, true); $('cnt').textContent = 'Такт ' + (a.bar + 1); } }, Math.max(0, (when - ac.currentTime) * 1000 + st.lat));
           n++; next += e8;
         }
       }, 50);

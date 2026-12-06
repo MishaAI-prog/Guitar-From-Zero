@@ -46,6 +46,8 @@
 <li><div><label class="row"><input type="checkbox" id="monOn"> Чути гітару через програму</label></div></li>
 </ol>
 <label class="row" style="margin-top:6px">Гучність гітари в навушниках <input type="range" id="monV" min="0.25" max="8" step="0.25" value="${st.monVol}"></label>
+<label class="row" style="margin-top:6px">Звук <select id="ampS"><option value="clean">чистий</option><option value="warm">теплий (як ламповий підсилювач)</option><option value="drive">перегруз (рок)</option></select></label>
+<label class="row" style="margin-top:6px"><input type="checkbox" id="revC"> Луна (ніби граєш у залі)</label>
 <div class="note" id="monN"></div>
 <p class="small mut">Bluetooth завжди трохи запізнюється (зазвичай 0,15–0,3 с): звук буде чути трохи пізніше за удар. Для вчення нот і акордів це не заважає. У грі в ритм і з метрономом краще дротові навушники в гніздо PHONES на коробочці (там затримки немає). Якщо гітару береш через мікрофон ноутбука, вмикай це тільки в навушниках, бо через колонки буде свист. Програма нічого не змінює ні в Windows, ні на коробочці.</p></div>
 <div class="card" style="margin-top:16px"><h3 style="margin-top:0">Без коробочки</h3><p>Можна й через мікрофон ноутбука, але він чує гірше: шум, кімнату, голос. Тоді грай ближче до мікрофона, у тиші, а метроном слухай у навушниках.</p></div>`;
@@ -58,6 +60,8 @@
       n.innerHTML = !st.mon ? 'Вимкнено: гітару в навушниках через програму не чути.' : !E.on ? 'Увімкнено, але слух вимкнено. Натисни «Увімкнути слух».' : 'Увімкнено: зіграй, і почуєш гітару в навушниках.' + (d ? ` Затримка програми й виходу: приблизно ${d} мс (Bluetooth може додати ще).` : ''); };
     $('monOn').checked = !!st.mon; $('monOn').onchange = () => { E.setMon($('monOn').checked); monNote(); };
     $('monV').oninput = () => E.setMonVol(+$('monV').value);
+    $('ampS').value = st.amp; $('revC').checked = st.rev;
+    $('ampS').onchange = $('revC').onchange = () => E.setAmp($('ampS').value, $('revC').checked);
     monNote(); const monT = setInterval(() => { if (!$('monN')) return clearInterval(monT); monNote(); }, 1500);
     $('outT').onclick = () => E.playNotes([[6, 0], [5, 0], [4, 0], [3, 0], [2, 0], [1, 0]], 0.35);
     E.listen({ onNote(m, near) { if ($('hearNow')) $('hearNow').innerHTML = `Чую <b>${C.fullName(near)}</b>. Звук доходить!`; return true; }, onUnsure() { if ($('hearNow')) $('hearNow').textContent = 'Чую звук, але не можу розібрати ноту. Зіграй одну струну.'; } });

@@ -17,15 +17,33 @@
   // ---------- чути гітару через комп'ютер (наприклад, у Bluetooth-навушниках) ----------
   // Звук гітари йде лише з програми у вибраний вихід. Нічого в Windows чи на коробочці не змінюємо.
   // Обмежувач не дає звуку стати різко гучним (вуха в навушниках). Bluetooth завжди трохи запізнюється.
-  let mon = null, monOn = false;
+  let mon = null, monOn = false, amp = null;
+  // Звук підсилювача (лише в навушниках через програму): чистий, теплий, перегруз; за бажанням луна.
+  // Луна - штучна (згенерований шум, що згасає), нічого не завантажуємо.
+  const AMP = { clean: [1, 0, 9000], warm: [3, 1.5, 5500], drive: [14, 6, 4200] }; // [підсилення перед, сила викривлення, верхні частоти]
+  function curve(k) { const n = 2048, c = new Float32Array(n); for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; c[i] = k ? Math.tanh(k * x) / Math.tanh(k) : x; } return c; }
+  function applyAmp() {
+    if (!amp) return;
+    const [pre, k, lp] = AMP[st.amp] || AMP.clean;
+    amp.pre.gain.value = pre; amp.sh.curve = curve(k); amp.lp.frequency.value = lp;
+    amp.post.gain.value = 1 / Math.sqrt(pre); amp.wet.gain.value = st.rev ? 0.35 : 0;
+  }
   function monChain() {
     if (mon) return mon;
     const hp = ac.createBiquadFilter(), lim = ac.createDynamicsCompressor();
     hp.type = 'highpass'; hp.frequency.value = 45; // гул мережі не пускаємо у вуха
     lim.threshold.value = -10; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.15;
-    mon = ac.createGain(); mon.gain.value = st.monVol; mon.connect(hp); hp.connect(lim); lim.connect(ac.destination);
+    const pre = ac.createGain(), sh = ac.createWaveShaper(), lp = ac.createBiquadFilter(), post = ac.createGain(), wet = ac.createGain(), cv = ac.createConvolver();
+    sh.oversample = '4x'; lp.type = 'lowpass';
+    const R = ac.sampleRate, len = Math.round(R * 1.6), ir = ac.createBuffer(2, len, R);
+    for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
+    cv.buffer = ir;
+    mon = ac.createGain(); mon.gain.value = st.monVol;
+    mon.connect(hp); hp.connect(pre); pre.connect(sh); sh.connect(lp); lp.connect(post); post.connect(lim); post.connect(cv); cv.connect(wet); wet.connect(lim); lim.connect(ac.destination);
+    amp = { pre, sh, lp, post, wet }; applyAmp();
     return mon;
   }
+  const setAmp = (a, rev) => { st.amp = a; st.rev = !!rev; St.save(); applyAmp(); };
   function applyMon() {
     if (!mono) { monOn = false; return; }
     const want = !!st.mon;
@@ -239,7 +257,7 @@
   }
 
   window.Ear = {
-    ui, start, stop, ctx, setOut, outputs, setMon, setMonVol, delayMs, pluck, playNotes, strumChord, click, quiet, mute, setVol, setBoost, long, recSelf, recordRaw,
+    ui, start, stop, ctx, setOut, outputs, setMon, setMonVol, setAmp, delayMs, pluck, playNotes, strumChord, click, quiet, mute, setVol, setBoost, long, recSelf, recordRaw,
     listen(x) { L = x || null; nt = { on: ac ? ac.currentTime : 0, cand: null, n: 0, used: null, mix: 0, track: false }; th = []; chordAt = 0; },
     set onAnyHit(f) { anyHit = f; },
     get on() { return !!an; }, get rate() { return ac ? ac.sampleRate : 48000; }, get now() { return ac ? ac.currentTime : 0; },
