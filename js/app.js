@@ -44,7 +44,7 @@
     if (!host) return;
     const t = $('quitB').lastElementChild;
     if (!quitT) { t.textContent = 'Натисни ще раз, щоб вийти'; $('quitB').classList.add('warn'); quitT = setTimeout(() => { quitT = 0; t.textContent = 'Вийти з програми'; $('quitB').classList.remove('warn'); }, 3000); return; }
-    clearTimeout(quitT); try { window.Store.save(); window.Ear.stop && window.Ear.stop(); } catch (e) {} host.postMessage('quit');
+    clearTimeout(quitT); try { window.Store.save(); window.Store.flush(); window.Ear.stop && window.Ear.stop(); } catch (e) {} host.postMessage('quit');
   };
   if (!host) addEventListener('keydown', e => { if (e.key === 'F11') { e.preventDefault(); $('fullB').click(); } });
 

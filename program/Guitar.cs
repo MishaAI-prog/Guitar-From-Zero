@@ -73,7 +73,13 @@ class Guitar : Form {
                 v.ResultFilePath = Path.Combine(dir, name);
             };
             c.NewWindowRequested += (s, v) => { v.Handled = true; Out(v.Uri, v.IsUserInitiated); };
-            c.WebMessageReceived += (s, v) => { if (!Ours(v.Source)) return; string m = v.TryGetWebMessageAsString(); if (m == "full") Full(!full); else if (m == "quit") Close(); else if (m == "check") Check(c, root, true); };
+            c.WebMessageReceived += (s, v) => { if (!Ours(v.Source)) return; string m = v.TryGetWebMessageAsString(); if (m == "full") Full(!full); else if (m == "quit") Close(); else if (m == "check") Check(c, root, true); else if (m.StartsWith("save:", StringComparison.Ordinal)) Save(data, m.Substring(5)); };
+            // прогрес із файлу даємо сторінці ще до її скриптів (на випадок, якщо пам'ять вікна загубилась)
+            string prog = Path.Combine(data, "progress.json");
+            if (File.Exists(prog)) try {
+                string b64 = Convert.ToBase64String(File.ReadAllBytes(prog));
+                await c.AddScriptToExecuteOnDocumentCreatedAsync("try{window.__gfzFile=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob('" + b64 + "'),function(x){return x.charCodeAt(0)})))}catch(e){}");
+            } catch (Exception) { }
             c.NavigationCompleted += (s, v) => c.PostWebMessageAsString(full ? "full-on" : "full-off");
             c.Navigate(Home);
             // оновлення шукаємо у фоні, щоб вікно відкривалося одразу; програмі кажемо, коли нова версія вже лежить на місці
@@ -81,6 +87,22 @@ class Guitar : Form {
             // поки програма відкрита, перевіряємо ще раз кожні 3 години
             var t = new System.Windows.Forms.Timer { Interval = 3 * 60 * 60 * 1000 }; t.Tick += (s2, v2) => Check(c, root, false); t.Start();
         } catch (Exception x) { MessageBox.Show(this, x.Message, "Не вдалося запустити", MessageBoxButtons.OK, MessageBoxIcon.Error); Close(); }
+    }
+
+    // ---------- Прогрес у файлі ----------
+    // progress.json поруч із даними вікна, плюс копія за кожен день у backups (останні 30). Пишемо через тимчасовий файл,
+    // щоб при вимкненні світла не лишився половинчастий файл. Приймаємо лише JSON нашої програми (починається з {"v":3).
+    static void Save(string data, string json) {
+        try {
+            if (!json.StartsWith("{\"v\":3", StringComparison.Ordinal) || json.Length > 5000000) return;
+            string f = Path.Combine(data, "progress.json"), tmp = f + ".tmp";
+            File.WriteAllText(tmp, json, new System.Text.UTF8Encoding(false));
+            if (File.Exists(f)) File.Replace(tmp, f, null); else File.Move(tmp, f);
+            string bk = Path.Combine(data, "backups"); Directory.CreateDirectory(bk);
+            File.Copy(f, Path.Combine(bk, "progress-" + DateTime.Now.ToString("yyyy-MM-dd") + ".json"), true);
+            var old = new DirectoryInfo(bk).GetFiles("progress-*.json"); Array.Sort(old, (a, b) => string.CompareOrdinal(b.Name, a.Name));
+            for (int i = 30; i < old.Length; i++) try { old[i].Delete(); } catch (Exception) { }
+        } catch (Exception) { }
     }
 
     // ---------- Автооновлення ----------

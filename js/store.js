@@ -13,13 +13,18 @@
     notes: {},    // 'струна-лад' -> [вийшло, ні]
     ear: null,    // перевірка слуху: { day, ok }
     level: null,  // остання перевірка гучності: { day, ok }
-    gate: 0.004, boost: 'a', autoG: 1, vol: 0.9, theme: 'dark', dev: '', seen: false, skipSong: {}, tuneAuto: true, out: '', legendSeen: false, autoNext: true, gameEndless: false, mon: false, monVol: 1, newsSeen: '', amp: 'clean', rev: false, lat: 0, oneMin: {}, guessLv: 'open', warmBpm: 60
+    gate: 0.004, boost: 'a', autoG: 1, vol: 0.9, theme: 'dark', dev: '', seen: false, skipSong: {}, tuneAuto: true, out: '', legendSeen: false, autoNext: true, gameEndless: false, mon: false, monVol: 1, newsSeen: '', t: 0, amp: 'clean', rev: false, lat: 0, oneMin: {}, guessLv: 'open', warmBpm: 60
   });
   let st = blank();
-  try {
-    const old = JSON.parse(localStorage.getItem(KEY) || 'null');
-    if (old && old.v === 3) for (const k in st) if (old[k] !== undefined && typeof old[k] === typeof st[k]) st[k] = old[k];
-  } catch (e) {}
+  // Прогрес лежить у двох місцях: у пам'яті вікна (localStorage) і у файлі progress.json, який веде Guitar.exe
+  // (%LOCALAPPDATA%\GuitarFromZero, плюс копія за кожен день). Беремо новіший; порожній ніколи не перекриває збережений.
+  const host = window.chrome && window.chrome.webview;
+  const fill = old => { for (const k in st) if (old[k] !== undefined && typeof old[k] === typeof st[k]) st[k] = old[k]; };
+  let mem = null; try { mem = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
+  const file = window.__gfzFile;
+  const ok = o => o && typeof o === 'object' && o.v === 3;
+  const pickOld = ok(mem) && ok(file) ? ((mem.t || 0) >= (file.t || 0) ? mem : file) : ok(mem) ? mem : ok(file) ? file : null;
+  if (pickOld) fill(pickOld);
   // Зі старої версії беремо лише вивчений звук струн: він стосується гітари, а не уроків.
   try { if (!Object.keys(st.str).length) { const o = JSON.parse(localStorage.getItem('guitar-stats') || '{}'); if (o.str && typeof o.str === 'object') st.str = o.str; } } catch (e) {}
   if (!['a', '1', '4', '12', '35'].includes(st.boost)) st.boost = 'a';
@@ -28,7 +33,16 @@
   if (!(st.warmBpm >= 40 && st.warmBpm <= 200)) st.warmBpm = 60;
   for (const [k, v, hi] of [['gate', 0.004, 0.03], ['vol', 0.9, 1.5], ['autoG', 1, 40], ['monVol', 1, 8]]) if (!(st[k] > 0 && st[k] <= hi)) st[k] = v;
 
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
+  let fileT = 0;
+  const toFile = () => { fileT = 0; try { host.postMessage('save:' + JSON.stringify(st)); } catch (e) {} };
+  const save = () => {
+    st.t = Date.now();
+    try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {}
+    if (host && !fileT) fileT = setTimeout(toFile, 1500); // у файл - не частіше ніж раз на 1,5 с
+  };
+  const flush = () => { if (host && fileT) { clearTimeout(fileT); toFile(); } };
+  addEventListener('pagehide', flush);
+  if (host && (!ok(file) || pickOld === file)) save(); // файлу ще немає - створюємо; пам'ять вікна порожня чи старіша - відновлюємо з файлу
   const day = (n = 0) => { const d = new Date(); d.setDate(d.getDate() - n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   const streak = () => { let n = 0, i = st.days[day()] ? 0 : 1; while ((st.days[day(i)] || 0) > 0) { n++; i++; } return n; };
   const tunedToday = () => Object.keys(st.tuned[day()] || {}).length === 6;
@@ -41,5 +55,5 @@
     const fresh = blank(); for (const k in fresh) st[k] = o[k] !== undefined && typeof o[k] === typeof fresh[k] ? o[k] : fresh[k];
     save();
   }
-  window.Store = { st, save, day, streak, tunedToday, backup, restore };
+  window.Store = { st, save, flush, day, streak, tunedToday, backup, restore };
 })();
