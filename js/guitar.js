@@ -6,8 +6,8 @@
   U.screens.guitar = (el, tab) => {
     el.innerHTML = `<p class="eyebrow">Yamaha Pacifica 012 · Behringer UMC202HD</p><h2>Моя гітара</h2><div class="tabs" id="gt"></div><div id="gb"></div>`;
     let clean = null;
-    const pick = t => { if (clean) clean(); clean = null; E.listen(null); E.quiet(); clean = ({ connect, live, ear, wav, backup })[t]($('gb')); };
-    U.tabs($('gt'), [['connect', 'Підключення'], ['live', 'Що я граю'], ['ear', 'Перевірка слуху'], ['wav', 'Звук для перевірки'], ['backup', 'Прогрес']], tab || 'connect', pick);
+    const pick = t => { if (clean) clean(); clean = null; E.listen(null); E.quiet(); clean = ({ connect, live, ear, wav, diary, backup })[t]($('gb')); };
+    U.tabs($('gt'), [['connect', 'Підключення'], ['live', 'Що я граю'], ['ear', 'Перевірка слуху'], ['wav', 'Звук для перевірки'], ['diary', 'Щоденник'], ['backup', 'Прогрес']], tab || 'connect', pick);
     pick(tab || 'connect');
     return () => { if (clean) clean(); };
   };
@@ -142,6 +142,46 @@ ${st.ear ? `<p class="small mut">Остання перевірка: ${st.ear.day
   }
 
   // ---------- резервна копія прогресу ----------
+  // ---------- щоденник і результати для друга ----------
+  // Результати для друга - файл, який ти сам надсилаєш (наприклад, у Telegram). Програма нічого не надсилає в інтернет.
+  function mine(name) {
+    const d = st.days, last7 = [0, 1, 2, 3, 4, 5, 6].reduce((a, i) => a + (d[St.day(i)] || 0), 0);
+    const best = Object.entries(st.oneMin).map(([k, v]) => [k.replace('-', ' ↔ '), v.best]).sort((a, b) => b[1] - a[1]).slice(0, 3);
+    return { app: 'gitara-z-nulya-rezultaty', name: String(name || 'Я').slice(0, 30), day: St.day(), total: Math.round(Object.values(d).reduce((a, b) => a + b, 0) / 60), week: Math.round(last7 / 60), streak: St.streak(), lessons: Object.keys(st.done).length, warm: st.warmBpm, changes: best };
+  }
+  function cmpRow(t, a, b) { const w = typeof a === 'number' && typeof b === 'number' ? (a > b ? 0 : a < b ? 1 : -1) : -1; return `<tr><th>${t}</th><td>${w === 0 ? '<b>' + U.esc(a) + ' 🏆</b>' : U.esc(a)}</td><td>${w === 1 ? '<b>' + U.esc(b) + ' 🏆</b>' : U.esc(b)}</td></tr>`; }
+  function diary(el) {
+    const days = [...Array(14)].map((_, i) => St.day(13 - i)), mx = Math.max(60, ...days.map(k => st.days[k] || 0));
+    const total = Math.round(Object.values(st.days).reduce((a, b) => a + b, 0) / 60), played = Object.values(st.days).filter(v => v > 0).length;
+    const ch = Object.entries(st.oneMin);
+    const notes = Object.values(st.notes).reduce((a, v) => [a[0] + v[0], a[1] + v[1]], [0, 0]);
+    el.innerHTML = `<div class="card"><h3 style="margin-top:0">Щоденник</h3>
+<div class="stats"><div class="stat"><b>${total}</b><span>хвилин гри всього</span></div><div class="stat"><b>${played}</b><span>днів з гітарою</span></div><div class="stat"><b>${St.streak()}</b><span>днів поспіль</span></div><div class="stat"><b>${Object.keys(st.done).length}</b><span>уроків пройдено</span></div></div>
+<p class="eyebrow" style="margin-top:18px">Хвилини гри за 14 днів</p>
+<div class="bars">${days.map(k => { const v = st.days[k] || 0; return `<div title="${k}: ${U.mins(v)} хв"><small>${v ? U.mins(v) : ''}</small><i style="height:${Math.round(v / mx * 100)}%"></i><small>${k.slice(8)}</small></div>`; }).join('')}</div>
+<p class="small mut">Хвилини рахуються, коли я чую струни (слух увімкнено).</p>
+<h3>Рекорди</h3><ul class="flist">
+<li><b>Переходи акордів:</b> ${ch.length ? ch.map(([k, v]) => `${k.replace('-', ' ↔ ')}: ${v.best}`).join(' · ') : 'ще немає'}</li>
+<li><b>Розминка 1-2-3-4:</b> темп ${st.warmBpm}</li>
+<li><b>Ноти в уроках:</b> ${notes[0] + notes[1] ? `правильно ${notes[0]} з ${notes[0] + notes[1]} (${Math.round(notes[0] / (notes[0] + notes[1]) * 100)}%)` : 'ще немає'}</li></ul></div>
+<div class="card" style="margin-top:16px"><h3 style="margin-top:0">Змагання з другом</h3>
+<p>Збережи свої результати у файл і надішли другу (наприклад, у Telegram). Він надішле свій, ти відкриєш його тут і побачиш, хто попереду. Програма сама нічого не надсилає в інтернет.</p>
+<div class="row"><label>Твоє ім'я <input id="fn" maxlength="30" value="${U.esc(st.myName || '')}"></label><button class="main" id="fs">Зберегти мої результати</button><button id="foB">Відкрити результати друга</button><input type="file" id="fo" accept=".json,application/json" hidden></div><div id="fc"></div></div>`;
+    $('fn').onchange = () => { st.myName = $('fn').value.trim(); St.save(); };
+    $('fs').onclick = () => { st.myName = $('fn').value.trim(); St.save(); const m = mine(st.myName); U.download(new Blob([JSON.stringify(m, null, 1)], { type: 'application/json' }), 'rezultaty-' + (m.name.replace(/[^\wа-яіїєґ]+/gi, '_') || 'ya') + '.json'); U.toast('Файл у «Завантаження». Надішли його другу.'); };
+    $('foB').onclick = () => $('fo').click();
+    $('fo').onchange = async () => {
+      const f = $('fo').files[0]; if (!f) return; let o;
+      try { o = JSON.parse(await f.text()); } catch (e) { o = null; }
+      if (!o || o.app !== 'gitara-z-nulya-rezultaty') return U.toast('Це не файл результатів цієї програми.');
+      const m = mine(st.myName), num = x => typeof x === 'number' && isFinite(x) ? x : 0;
+      $('fc').innerHTML = `<table class="cmp" style="margin-top:14px"><tr><th></th><th>${U.esc(m.name)}</th><th>${U.esc(String(o.name || 'Друг').slice(0, 30))}</th></tr>
+${cmpRow('Хвилин за 7 днів', m.week, num(o.week))}${cmpRow('Хвилин усього', m.total, num(o.total))}${cmpRow('Днів поспіль', m.streak, num(o.streak))}${cmpRow('Уроків пройдено', m.lessons, num(o.lessons))}${cmpRow('Темп розминки', m.warm, num(o.warm))}
+${cmpRow('Найкращі переходи', m.changes.map(x => x.join(': ')).join(', ') || '—', Array.isArray(o.changes) ? o.changes.slice(0, 3).map(x => String(x).slice(0, 20)).join(', ') || '—' : '—')}</table>
+<p class="small mut">Результати друга на ${U.esc(String(o.day || '?').slice(0, 10))}.</p>`;
+    };
+  }
+
   function backup(el) {
     el.innerHTML = `<div class="card"><h3 style="margin-top:0">Резервна копія прогресу</h3>
 <p>Пройдені уроки, повторення й те, що програма вивчила про твою гітару, зберігаються на цьому комп'ютері. Збережи копію у файл, щоб не загубити їх, якщо зміниться Windows чи комп'ютер.</p>

@@ -150,5 +150,86 @@ ${micNote()}
     };
   }
 
-  window.Practice = { switchTab, warmTab, guessTab, latencyBox };
+  // ---------- Ритм під метроном: поспішаєш чи запізнюєшся ----------
+  // 16 ударів по чвертях. Від кожного удару віднімаємо виміряну затримку навушників і входу (st.lat),
+  // тоді видно, чи удар раніше (поспішаєш) чи пізніше (запізнюєшся) за клацання. Рівність рахує той самий rhythmReport, що й в уроках.
+  function rhythmTab(el) {
+    let run = null, bpm = 70;
+    el.innerHTML = `<div class="card"><h3 style="margin-top:0">Ритм під метроном</h3>
+<p>Після 4 клацань на рахунок бий по струнах разом з кожним клацанням: 16 ударів. Після кожного удару я покажу, чи ти поспішив (ліворуч), чи запізнився (праворуч).</p>
+${st.lat ? `<p class="small mut">Враховую затримку навушників: ${st.lat} мс.</p>` : '<div class="note"><b>Спершу підлаштуй під навушники</b> («Метроном» → «Підлаштувати під навушники»). Без цього через затримку Bluetooth я можу казати «запізнюєшся», хоча ти граєш рівно.</div>'}
+${micNote()}
+<div class="row"><label class="row">Темп <input type="range" id="rr" min="50" max="140" value="70"> <b id="rv">70</b></label><label class="row"><input type="checkbox" id="rrec"> Записати й потім послухати разом з метрономом</label></div>
+<div class="tl" id="rtl"><i class="mid"></i></div><p class="mut" id="rph" style="text-align:center">Натисни «Старт».</p>
+<div class="row" style="justify-content:center"><button class="main big" id="rg">▶ Старт</button><button id="rplay" hidden>▶ Послухати запис</button></div></div><div id="rfb" class="fb mut"></div>`;
+    $('rr').oninput = () => { bpm = +$('rr').value; $('rv').textContent = bpm; };
+    let rec = null, recInfo = null;
+    const dot = off => { const x = Math.max(-1, Math.min(1, off / 0.15)); const i = document.createElement('b'); i.style.left = (50 + x * 48) + '%'; i.className = Math.abs(off) < 0.04 ? 'ok' : ''; $('rtl').append(i); };
+    const stop = () => { if (run) { run.t.forEach(clearTimeout); run = null; } E.listen(null); if ($('rg')) $('rg').disabled = false; };
+    $('rg').onclick = async () => {
+      if (!E.on) return say('rfb', 'Спершу увімкни слух.', 'bad');
+      stop(); $('rtl').querySelectorAll('b').forEach(x => x.remove()); $('rplay').hidden = true;
+      const ac = E.audio, beat = 60 / bpm, t0 = ac.currentTime + 0.4, start = t0 + 4 * beat, count = 16, hits = [], lat = st.lat / 1000;
+      run = { t: [] }; $('rg').disabled = true;
+      for (let k = 0; k < 4 + count; k++) { const t = t0 + k * beat; E.click(t, k % 4 === 0); run.t.push(setTimeout(() => { if ($('rph')) $('rph').textContent = k < 4 ? 'Рахуй: ' + (k + 1) : 'Грай! ' + (k - 3) + ' з ' + count; }, (t - ac.currentTime) * 1000 + st.lat)); }
+      if ($('rrec').checked) { recInfo = { t0, beat, n: 4 + count, at: ac.currentTime }; rec = E.recSelf(0.4 + (4 + count) * beat + 0.8).catch(() => null); }
+      E.listen({ onHit: t => { const h = t - lat; if (h > start - beat / 2 && h < start + count * beat) { hits.push(h); const i = Math.round((h - start) / beat); dot(h - start - i * beat); } } });
+      run.t.push(setTimeout(async () => {
+        stop(); const r = C.rhythmReport(hits, start, beat, count);
+        const offs = hits.map(h => { const i = Math.round((h - start) / beat); return h - start - i * beat; }).sort((a, b) => a - b);
+        const med = offs.length ? Math.round(offs[offs.length >> 1] * 1000) : 0;
+        const side = !offs.length ? '' : Math.abs(med) <= 30 ? ' Ти б’єш точно в клацання.' : med < 0 ? ` Загалом ти поспішаєш на ${-med} мс.` : ` Загалом ти запізнюєшся на ${med} мс.`;
+        say('rfb', r.text + side, r.ok ? 'ok' : 'bad'); $('rph').textContent = r.ok ? 'Вийшло!' : 'Спробуй ще раз.';
+        if (rec) { const b = await rec; rec = null; if (b && $('rplay')) { $('rplay').hidden = false; $('rplay').onclick = () => playBack(b); } }
+      }, (start + count * beat + 0.8 - ac.currentTime) * 1000 + st.lat));
+    };
+    // Запис (лише гітара) + ті самі клацання поверх, з тим самим відступом від початку запису.
+    function playBack(b) {
+      const a = new Audio(URL.createObjectURL(b)), ac = E.audio; E.mute(30);
+      a.onplaying = () => { const base = ac.currentTime - (a.currentTime || 0); for (let k = 0; k < recInfo.n; k++) E.click(base + (recInfo.t0 - recInfo.at) + k * recInfo.beat, k % 4 === 0); };
+      a.onended = () => { URL.revokeObjectURL(a.src); E.mute(0.3); };
+      say('rfb', 'Слухай себе разом з метрономом.', 'mut'); a.play();
+    }
+    return stop;
+  }
+
+  // ---------- Ноти на грифі ----------
+  // Я називаю ноту й струну, ти граєш. Перевіряю висоту ноти; чи та струна, перевір сам (та сама нота буває на різних струнах).
+  const NL = { a: ['Лади 0-3', 3], b: ['Лади 0-5', 5], c: ['Лади 0-12', 12] };
+  function notesTab(el) {
+    let cur = null, lv = 'a', score = [0, 0], t0 = 0, times = [], wait = 0;
+    el.innerHTML = `<div class="card"><h3 style="margin-top:0">Ноти на грифі</h3>
+<p>Я називаю ноту і струну, ти знаходиш її і граєш. Так вчаться ноти на грифі. Я перевіряю висоту ноти. Чи це саме та струна, стеж сам. Вправу склала програма, назви нот: ${U.srcLinks(SRC, ['tuning', 'staff'])}</p>
+${micNote()}
+<div class="row"><label>Рівень <select id="nl">${Object.entries(NL).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join('')}</select></label><button id="nn" class="main">Почати / інша нота</button><button id="nh">Підказка</button></div>
+<div class="card" style="text-align:center;margin-top:14px"><div class="bigchord" id="nq">—</div><p class="mut" id="ns"></p></div><div id="nfb" class="fb mut"></div><p class="mut" id="nsc"></p><div class="board" id="nb"></div></div>`;
+    const target = () => C.midiAt(cur[0], cur[1]);
+    const paint = (show) => { $('nsc').textContent = `Правильно: ${score[0]} з ${score[1]}` + (times.length ? ` · у середньому ${(times.reduce((a, b) => a + b, 0) / times.length).toFixed(1)} с на ноту` : ''); $('nb').innerHTML = show && cur ? A.board([[cur[0], cur[1], 0]], [cur[0], cur[1], 0], false) : ''; };
+    function fresh() {
+      clearTimeout(wait); const top = NL[lv][1]; let c;
+      do { c = [1 + Math.floor(Math.random() * 6), Math.floor(Math.random() * (top + 1))]; } while (cur && c[0] === cur[0] && c[1] === cur[1]);
+      cur = c; score[1]++; t0 = Date.now();
+      $('nq').textContent = C.fullName(target()); $('ns').textContent = `на струні ${cur[0]} (${C.nameOf(C.OPEN[cur[0]])})`; paint(false);
+      say('nfb', E.on ? 'Знайди й зіграй.' : 'Щоб я перевірив, увімкни слух.', 'mut');
+    }
+    $('nl').onchange = () => { lv = $('nl').value; score = [0, 0]; times = []; fresh(); };
+    $('nn').onclick = fresh;
+    $('nh').onclick = () => { if (!cur) return; paint(true); say('nfb', `Лад ${cur[1] || '0 (відкрита)'}. Ця нота не рахується як правильна.`, 'mut'); cur.hint = true; };
+    E.listen({
+      onNote(m, near, n) {
+        if (!cur || n < 4) return false;
+        const t = target();
+        if (near === t) {
+          if (!cur.hint) { score[0]++; times.push((Date.now() - t0) / 1000); }
+          say('nfb', `✓ ${C.fullName(t)}!`, 'ok'); paint(true);
+          cur = null; wait = setTimeout(() => { if ($('nq') && !cur) fresh(); }, 1500); return true;
+        }
+        say('nfb', `Чую ${C.fullName(near)}, а треба ${C.fullName(t)}. ${near < t ? 'Вище (ближче до корпусу)' : 'Нижче (ближче до кілків)'} на цій струні.`, 'bad'); return true;
+      },
+      onUnsure() { say('nfb', 'Не впевнений, що чую. Грай одну струну.', 'mut'); }
+    });
+    return () => { clearTimeout(wait); E.listen(null); };
+  }
+
+  window.Practice = { switchTab, warmTab, guessTab, latencyBox, rhythmTab, notesTab };
 })();

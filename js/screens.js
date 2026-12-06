@@ -219,8 +219,8 @@ ${stages.map(sg => { const ls = L.filter(l => l.stage === sg), d = ls.filter(l =
     const P = window.Practice;
     el.innerHTML = `<h2>Тюнер і метроном</h2><div class="tabs" id="tt"></div><div id="toolB"></div>`;
     let clean = null;
-    const pick = t => { if (clean) clean(); clean = null; E.listen(null); E.quiet(); clean = ({ tuner: tunerTab, metro: metroTab, chords: chordsTab, band: bandTab, switch: P.switchTab, warm: P.warmTab, guess: P.guessTab })[t]($('toolB')); };
-    U.tabs($('tt'), [['tuner', 'Тюнер'], ['metro', 'Метроном'], ['chords', 'Акорди'], ['switch', 'Переходи акордів'], ['warm', 'Розминка'], ['guess', 'Вгадай на слух'], ['band', 'Гра з гуртом']], tab || 'tuner', pick);
+    const pick = t => { if (clean) clean(); clean = null; E.listen(null); E.quiet(); clean = ({ tuner: tunerTab, metro: metroTab, chords: chordsTab, band: bandTab, switch: P.switchTab, warm: P.warmTab, guess: P.guessTab, rhythm: P.rhythmTab, fret: P.notesTab })[t]($('toolB')); };
+    U.tabs($('tt'), [['tuner', 'Тюнер'], ['metro', 'Метроном'], ['chords', 'Акорди'], ['switch', 'Переходи акордів'], ['warm', 'Розминка'], ['rhythm', 'Ритм'], ['fret', 'Ноти на грифі'], ['guess', 'Вгадай на слух'], ['band', 'Гра з гуртом']], tab || 'tuner', pick);
     pick(tab || 'tuner');
     return () => { if (clean) clean(); };
   };
