@@ -13,7 +13,7 @@
     notes: {},    // 'струна-лад' -> [вийшло, ні]
     ear: null,    // перевірка слуху: { day, ok }
     level: null,  // остання перевірка гучності: { day, ok }
-    gate: 0.004, boost: 'a', autoG: 1, vol: 0.9, theme: 'dark', dev: '', seen: false, skipSong: {}, tuneAuto: true, out: '', legendSeen: false, autoNext: true, gameEndless: false, mon: false, monVol: 1
+    gate: 0.004, boost: 'a', autoG: 1, vol: 0.9, theme: 'dark', dev: '', seen: false, skipSong: {}, tuneAuto: true, out: '', legendSeen: false, autoNext: true, gameEndless: false, mon: false, monVol: 1, newsSeen: ''
   });
   let st = blank();
   try {

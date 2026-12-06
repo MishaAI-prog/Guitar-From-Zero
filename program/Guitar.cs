@@ -73,12 +73,13 @@ class Guitar : Form {
                 v.ResultFilePath = Path.Combine(dir, name);
             };
             c.NewWindowRequested += (s, v) => { v.Handled = true; Out(v.Uri, v.IsUserInitiated); };
-            c.WebMessageReceived += (s, v) => { if (!Ours(v.Source)) return; string m = v.TryGetWebMessageAsString(); if (m == "full") Full(!full); else if (m == "quit") Close(); };
+            c.WebMessageReceived += (s, v) => { if (!Ours(v.Source)) return; string m = v.TryGetWebMessageAsString(); if (m == "full") Full(!full); else if (m == "quit") Close(); else if (m == "check") Check(c, root, true); };
             c.NavigationCompleted += (s, v) => c.PostWebMessageAsString(full ? "full-on" : "full-off");
             c.Navigate(Home);
             // оновлення шукаємо у фоні, щоб вікно відкривалося одразу; програмі кажемо, коли нова версія вже лежить на місці
-            bool upd = await Task.Run(() => { try { return Update(root); } catch (Exception) { return false; } });
-            if (upd) c.PostWebMessageAsString("updated");
+            Check(c, root, false);
+            // поки програма відкрита, перевіряємо ще раз кожні 3 години
+            var t = new System.Windows.Forms.Timer { Interval = 3 * 60 * 60 * 1000 }; t.Tick += (s2, v2) => Check(c, root, false); t.Start();
         } catch (Exception x) { MessageBox.Show(this, x.Message, "Не вдалося запустити", MessageBoxButtons.OK, MessageBoxIcon.Error); Close(); }
     }
 
@@ -92,12 +93,25 @@ class Guitar : Form {
         using (var w = r.GetResponse()) using (var sr = new StreamReader(w.GetResponseStream())) return sr.ReadToEnd().Trim();
     }
     static bool Same(string a, string b) { byte[] x = File.ReadAllBytes(a), y = File.ReadAllBytes(b); if (x.Length != y.Length) return false; for (int i = 0; i < x.Length; i++) if (x[i] != y[i]) return false; return true; }
+    // Перевірка у фоні. Відповідь програмі: updated (нову версію вже покладено), а якщо питала людина кнопкою,
+    // ще latest (найновіша), offline (не вдалося) або dev (копія розробника). Дві перевірки одночасно не запускаємо.
+    int busy = 0; bool ready;
+    async void Check(CoreWebView2 c, string root, bool byUser) {
+        if (ready) { c.PostWebMessageAsString("updated"); return; }
+        if (Interlocked.Exchange(ref busy, 1) == 1) return;
+        string r;
+        try { r = await Task.Run(() => { if (Directory.Exists(Path.Combine(root, ".git"))) return "dev"; try { return Update(root) ? "updated" : "latest"; } catch (Exception) { return "offline"; } }); }
+        finally { busy = 0; }
+        if (r == "updated") ready = true;
+        if (r == "updated" || byUser) try { c.PostWebMessageAsString(r); } catch (Exception) { }
+    }
+
     static bool Update(string root) {
         if (Directory.Exists(Path.Combine(root, ".git"))) return false;
         foreach (string old in Directory.GetFiles(root, "*.old", SearchOption.AllDirectories)) try { File.Delete(old); } catch (Exception) { }
         ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072; // TLS 1.2
         string sha = Get("https://api.github.com/repos/" + Repo + "/commits/main", "application/vnd.github.sha");
-        if (sha.Length != 40) return false;
+        if (sha.Length != 40) throw new Exception("bad answer");
         string verFile = Path.Combine(root, "version.txt");
         if (File.Exists(verFile) && File.ReadAllText(verFile).Trim() == sha) return false;
         string tmp = Path.Combine(Path.GetTempPath(), "GuitarFromZero-update"), zip = tmp + ".zip";
@@ -105,9 +119,9 @@ class Guitar : Form {
         var r = (HttpWebRequest)WebRequest.Create("https://codeload.github.com/" + Repo + "/zip/" + sha); r.UserAgent = "GuitarFromZero-Updater"; r.Timeout = 15000; r.ReadWriteTimeout = 60000;
         using (var w = r.GetResponse()) using (var f = File.Create(zip)) w.GetResponseStream().CopyTo(f);
         ZipFile.ExtractToDirectory(zip, tmp); File.Delete(zip);
-        string[] dirs = Directory.GetDirectories(tmp); if (dirs.Length != 1) return false;
+        string[] dirs = Directory.GetDirectories(tmp); if (dirs.Length != 1) throw new Exception("bad zip");
         string src = dirs[0];
-        if (!File.Exists(Path.Combine(src, "index.html")) || !File.Exists(Path.Combine(src, "program", "Guitar.exe"))) return false; // це не наша програма
+        if (!File.Exists(Path.Combine(src, "index.html")) || !File.Exists(Path.Combine(src, "program", "Guitar.exe"))) throw new Exception("not ours"); // це не наша програма
         foreach (string f in Directory.GetFiles(src, "*", SearchOption.AllDirectories)) {
             string rel = f.Substring(src.Length + 1), dst = Path.Combine(root, rel);
             Directory.CreateDirectory(Path.GetDirectoryName(dst));

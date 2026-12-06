@@ -251,3 +251,4 @@ button.b2{padding:7px 14px}
 @media (min-width:1150px){.rdg{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:22px;align-items:start}.rdg .pic{margin:0}.rdg .pic svg,.rdg .pic img{max-height:62vh}}
 @media (min-width:1150px){.rdg .pic svg,.rdg .pic img{max-height:48vh}.rdg .keys{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px;margin:8px 0 0;font-size:15px}}
 .nav{position:sticky;bottom:0;z-index:5;background:var(--bg);padding-bottom:12px;margin-bottom:-12px}
+.news{border-top:1px solid #ffffff1a;padding-top:12px;margin-top:12px}.news h3{margin:0 0 4px}.news ul{margin:4px 0 10px;padding-left:20px;display:grid;gap:6px}.news p{margin:8px 0 0;text-transform:uppercase;letter-spacing:.06em}#updRow{gap:10px;align-items:center;flex-wrap:wrap}

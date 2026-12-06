@@ -22,11 +22,21 @@
   $('helpB').onclick = () => { $('help').showModal(); $('help').scrollTop = 0; }; // відкривати з початку, а не там, де кнопка «Зрозуміло»
   $('helpX').onclick = () => $('help').close();
   $('help').addEventListener('close', () => { if (!st.seen) { st.seen = true; St.save(); } });
+  // що нового: список змін; після оновлення показуємо один раз
+  const N = window.News || [];
+  const li = a => a.map(t => `<li>${U.esc(t)}</li>`).join('');
+  const drawNews = () => { $('newsL').innerHTML = N.map(n => `<section class="news"><h3>${U.esc(n.date)}</h3>${n.added.length ? `<p class="small mut">Нове</p><ul>${li(n.added)}</ul>` : ''}${n.fixed.length ? `<p class="small mut">Виправлено</p><ul>${li(n.fixed)}</ul>` : ''}</section>`).join(''); };
+  const openNews = () => { drawNews(); $('news').showModal(); $('news').scrollTop = 0; };
+  $('newsB').onclick = openNews;
+  $('newsX').onclick = () => $('news').close();
+  $('news').addEventListener('close', () => { if (N[0] && st.newsSeen !== N[0].id) { st.newsSeen = N[0].id; St.save(); } });
   // повний екран: у вікні програми це робить сама програма (F11), у браузері - звичайний повний екран
   const host = window.chrome && window.chrome.webview;
   if (host) { document.body.classList.add('host'); host.addEventListener('message', e => {
-    if (e.data === 'updated') return U.toast('Програму оновлено до нової версії. Вона запрацює, коли перезапустиш програму (або натисни F5).', 12000);
+    if (e.data === 'updated') { if ($('updT')) $('updT').textContent = 'Нову версію завантажено. Перезапусти програму або натисни F5.'; return U.toast('Вийшло оновлення, його вже завантажено. Перезапусти програму (або натисни F5), і я покажу, що нового.', 15000); }
+    if (e.data === 'latest' || e.data === 'offline' || e.data === 'dev') { $('updB').disabled = false; $('updT').textContent = { latest: 'У тебе найновіша версія.', offline: 'Не вдалося перевірити: немає інтернету або GitHub не відповідає. Спробуй пізніше.', dev: 'Це копія розробника: вона оновлюється не тут.' }[e.data]; return; }
     $('fullB').lastElementChild.textContent = e.data === 'full-on' ? 'Вийти з повного екрана (F11)' : 'На весь екран (F11)'; }); }
+  if (host) { $('updRow').hidden = false; $('updB').onclick = () => { $('updB').disabled = true; $('updT').textContent = 'Перевіряю…'; host.postMessage('check'); }; }
   $('fullB').onclick = () => { if (host) host.postMessage('full'); else if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); };
   // Вихід: перше натискання питає, друге закриває програму (прогрес уже збережено).
   let quitT = 0;
@@ -39,5 +49,6 @@
   if (!host) addEventListener('keydown', e => { if (e.key === 'F11') { e.preventDefault(); $('fullB').click(); } });
 
   U.go('today');
-  if (!st.seen) $('help').showModal();
+  if (!st.seen) { $('help').showModal(); if (N[0]) { st.newsSeen = N[0].id; St.save(); } } // перший запуск: спершу довідка, а не список змін
+  else if (N[0] && st.newsSeen !== N[0].id) openNews();
 })();
