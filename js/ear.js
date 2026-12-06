@@ -14,6 +14,29 @@
   const ctx = () => { if (!ac) { ac = new AudioContext(); if (st.out) applyOut(); } if (ac.state !== 'running') ac.resume(); return ac; };
   const setOut = id => { st.out = id || ''; St.save(); ctx(); applyOut(); };
   const outputs = async () => (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audiooutput' && d.deviceId !== 'communications');
+  // ---------- чути гітару через комп'ютер (наприклад, у Bluetooth-навушниках) ----------
+  // Звук гітари йде лише з програми у вибраний вихід. Нічого в Windows чи на коробочці не змінюємо.
+  // Обмежувач не дає звуку стати різко гучним (вуха в навушниках). Bluetooth завжди трохи запізнюється.
+  let mon = null, monOn = false;
+  function monChain() {
+    if (mon) return mon;
+    const hp = ac.createBiquadFilter(), lim = ac.createDynamicsCompressor();
+    hp.type = 'highpass'; hp.frequency.value = 45; // гул мережі не пускаємо у вуха
+    lim.threshold.value = -10; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.15;
+    mon = ac.createGain(); mon.gain.value = st.monVol; mon.connect(hp); hp.connect(lim); lim.connect(ac.destination);
+    return mon;
+  }
+  function applyMon() {
+    if (!mono) { monOn = false; return; }
+    const want = !!st.mon;
+    if (want === monOn) return;
+    if (want) mono.connect(monChain()); else { try { mono.disconnect(mon); } catch (e) {} }
+    monOn = want;
+  }
+  const setMon = on => { st.mon = !!on; St.save(); ctx(); applyMon(); };
+  const setMonVol = v => { st.monVol = v; St.save(); if (mon) mon.gain.value = v; };
+  // Скільки запізнюється звук від входу до навушників (мс), якщо браузер це знає.
+  const delayMs = () => { if (!ac) return null; const o = ac.outputLatency || 0, b = ac.baseLatency || 0; return o || b ? Math.round((o + b) * 1000) : null; };
   const mute = sec => { if (ac) muteUntil = Math.max(muteUntil, ac.currentTime + sec); };
 
   // ---------- голос програми: зразки звуку (струна змодельована, без записів) ----------
@@ -48,6 +71,7 @@
   // ---------- слух ----------
   function stop(msg) {
     session++; if (stream) stream.getTracks().forEach(t => t.stop()); if (src) src.disconnect();
+    if (mono && monOn) { try { mono.disconnect(mon); } catch (e) {} } monOn = false;
     stream = src = mono = an = an2 = an3 = gain = null; chs = []; ui.state(false); ui.level(0); ui.status(msg || 'Слух вимкнено: я тебе не чую', msg ? 'bad' : '');
   }
   async function start(id) {
@@ -70,6 +94,7 @@
       const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 50; // нижче за найтовщу струну (82 Гц), щоб не глушити її
       gain = ac.createGain(); gain.gain.value = st.boost === 'a' ? st.autoG : +st.boost;
       mono.connect(hp); hp.connect(gain); gain.connect(an); gain.connect(an2); gain.connect(an3);
+      applyMon();
       floor = 1; noise = 1; ui.state(true); ui.status('Я слухаю. Зіграй, і смужка рухатиметься', '');
       const list = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
       if (mine !== session) return false;
@@ -214,7 +239,7 @@
   }
 
   window.Ear = {
-    ui, start, stop, ctx, setOut, outputs, pluck, playNotes, strumChord, click, quiet, mute, setVol, setBoost, long, recSelf, recordRaw,
+    ui, start, stop, ctx, setOut, outputs, setMon, setMonVol, delayMs, pluck, playNotes, strumChord, click, quiet, mute, setVol, setBoost, long, recSelf, recordRaw,
     listen(x) { L = x || null; nt = { on: ac ? ac.currentTime : 0, cand: null, n: 0, used: null, mix: 0, track: false }; th = []; chordAt = 0; },
     set onAnyHit(f) { anyHit = f; },
     get on() { return !!an; }, get rate() { return ac ? ac.sampleRate : 48000; }, get now() { return ac ? ac.currentTime : 0; },

@@ -36,12 +36,29 @@
 <label class="row" style="margin-top:10px"><input type="checkbox" id="autoN"> Сам переходити далі, коли я почув, що крок вийшов (через 3 с)</label>
 <label class="row" style="margin-top:10px">Гучність зразків <input type="range" id="vol" min="0.1" max="1.5" step="0.05" value="${st.vol}"></label>
 <div class="note" id="hearNow">${E.on ? 'Слух увімкнено. Зіграй струну.' : 'Слух поки вимкнено.'}</div></div></div>
+<div class="card" style="margin-top:16px" id="monC"><h3 style="margin-top:0">Чути гітару в навушниках через комп'ютер (і Bluetooth)</h3>
+<p>Так можна грати з бездротовими навушниками: гітара йде в комп'ютер, а програма передає її звук у навушники.</p>
+<ol class="howto">
+<li><div>Підключи гітару, як описано вище. Якщо береш звук <b>з підсилювача</b> (гніздо для навушників або LINE OUT), на коробочці натисни <b>LINE/INST</b>, щоб було <b>LINE</b>, а гучність на підсилювачі постав невелику. Якщо в підсилювача є свій USB, просто вибери його у списку входів угорі.</div></li>
+<li><div>Підключи Bluetooth-навушники до комп'ютера (Windows → Параметри → Bluetooth).</div></li>
+<li><div><button class="main cmic">Увімкнути слух</button></div></li>
+<li><div>Вище, у «Куди грати звук програми», вибери свої навушники. Якщо їх там двоє, бери той, де <b>Stereo</b> або «Навушники», а <b>не Hands-Free</b>: він звучить як телефон.</div></li>
+<li><div><label class="row"><input type="checkbox" id="monOn"> Чути гітару через програму</label></div></li>
+</ol>
+<label class="row" style="margin-top:6px">Гучність гітари в навушниках <input type="range" id="monV" min="0.25" max="8" step="0.25" value="${st.monVol}"></label>
+<div class="note" id="monN"></div>
+<p class="small mut">Bluetooth завжди трохи запізнюється (зазвичай 0,15–0,3 с): звук буде чути трохи пізніше за удар. Для вчення нот і акордів це не заважає. У грі в ритм і з метрономом краще дротові навушники в гніздо PHONES на коробочці (там затримки немає). Якщо гітару береш через мікрофон ноутбука, вмикай це тільки в навушниках, бо через колонки буде свист. Програма нічого не змінює ні в Windows, ні на коробочці.</p></div>
 <div class="card" style="margin-top:16px"><h3 style="margin-top:0">Без коробочки</h3><p>Можна й через мікрофон ноутбука, але він чує гірше: шум, кімнату, голос. Тоді грай ближче до мікрофона, у тиші, а метроном слухай у навушниках.</p></div>`;
     $('boost').value = st.boost; $('boost').onchange = () => E.setBoost($('boost').value);
     $('vol').oninput = () => E.setVol(+$('vol').value);
     $('autoN').checked = st.autoNext !== false; $('autoN').onchange = () => { st.autoNext = $('autoN').checked; St.save(); };
     E.outputs().then(list => { const s = $('outS'); if (!s) return; list.filter(d => d.deviceId !== 'default').forEach((d, i) => s.add(new Option(d.label || 'Вихід ' + (i + 1), d.deviceId))); s.value = st.out; if (s.value !== st.out) s.value = ''; }).catch(() => {});
     $('outS').onchange = () => { E.setOut($('outS').value); E.pluck(C.OPEN[1]); };
+    const monNote = () => { const n = $('monN'); if (!n) return; const d = E.delayMs();
+      n.innerHTML = !st.mon ? 'Вимкнено: гітару в навушниках через програму не чути.' : !E.on ? 'Увімкнено, але слух вимкнено. Натисни «Увімкнути слух».' : 'Увімкнено: зіграй, і почуєш гітару в навушниках.' + (d ? ` Затримка програми й виходу: приблизно ${d} мс (Bluetooth може додати ще).` : ''); };
+    $('monOn').checked = !!st.mon; $('monOn').onchange = () => { E.setMon($('monOn').checked); monNote(); };
+    $('monV').oninput = () => E.setMonVol(+$('monV').value);
+    monNote(); const monT = setInterval(() => { if (!$('monN')) return clearInterval(monT); monNote(); }, 1500);
     $('outT').onclick = () => E.playNotes([[6, 0], [5, 0], [4, 0], [3, 0], [2, 0], [1, 0]], 0.35);
     E.listen({ onNote(m, near) { if ($('hearNow')) $('hearNow').innerHTML = `Чую <b>${C.fullName(near)}</b>. Звук доходить!`; return true; }, onUnsure() { if ($('hearNow')) $('hearNow').textContent = 'Чую звук, але не можу розібрати ноту. Зіграй одну струну.'; } });
   }
