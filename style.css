@@ -278,3 +278,19 @@ body:not(.host) #updS{display:none!important}
 #news .dhead h2{margin:0}
 #news .dx{font-size:18px;padding:6px 12px;line-height:1}
 #news .dfoot{position:sticky;bottom:0;background:var(--s1);padding:14px 0 22px;margin-top:8px;border-top:1px solid var(--line)}
+/* великий екран в уроці з нотами */
+.bighud .vis,.bighud .legend{display:none}
+.bighud .hud{padding:28px 36px;gap:32px;flex-wrap:nowrap}
+.bighud .hud dl{display:grid;grid-template-columns:auto auto;gap:12px 32px;margin-left:auto}
+.bighud .hud .num{font-size:clamp(90px,13vw,190px)}
+.bighud .hud .nm{font-size:30px}
+.bighud .hud dt{font-size:18px}
+.bighud .hud dd{font-size:clamp(32px,4.5vw,64px)}
+.bighud .dots i{width:16px;height:16px}
+/* ціль тижня */
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:10px 0}
+.week div{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0;border-radius:12px;background:var(--s2);border:1px solid var(--line)}
+.week div.ok{background:color-mix(in srgb,var(--ok) 25%,var(--s2));border-color:var(--ok)}
+.week div.now{box-shadow:inset 0 0 0 2px var(--t)}
+.week div.fut{opacity:.45}
+.week b{font-size:17px;min-height:1.3em}.week small{font-size:12px;opacity:.75}

@@ -41,7 +41,7 @@ ${s.check ? `<div><h3 style="margin-top:0">Перевір себе</h3><p class=
     const list = s.notes, chord = !!s.chord;
     let i = 0, err = 0, playing = false;
     el.innerHTML = `<p class="say">${s.text}</p>${micNote()}<div id="hud"></div>${fbHtml}
-<div class="row"><button id="demo" class="b2"><b>▶ Послухати зразок</b><small>як має звучати (пробіл)</small></button><button id="recB" class="b2"><b>● Записати себе</b><small>6 секунд, потім почуєш</small></button><button id="again" class="b2"><b>↺ Спочатку</b><small>з першої ноти</small></button><span class="grow"></span>${selfBtn(o.pass).html}</div>
+<div class="row"><button id="demo" class="b2"><b>▶ Послухати зразок</b><small>як має звучати (пробіл)</small></button><button id="slow" class="b2"><b>🐢 Повільно</b><small>зразок удвічі повільніше</small></button><button id="bigB" class="b2"><b>⛶ Великий екран</b><small>лише нота, читати здалеку</small></button><button id="recB" class="b2"><b>● Записати себе</b><small>6 секунд, потім почуєш</small></button><button id="again" class="b2"><b>↺ Спочатку</b><small>з першої ноти</small></button><span class="grow"></span>${selfBtn(o.pass).html}</div>
 <div class="vis"><div class="board" id="brd"></div><div class="scroll card" id="tb"></div></div>
 <details class="card legend" style="margin-top:14px"${st.legendSeen ? '' : ' open'}><summary><b>Що значать цифри</b></summary><ul>
 <li><b>Внизу (табулатура):</b> кожна лінія - струна, літера ліворуч каже яка (<b>e</b> - найтонша, струна 1). Число на лінії - <b>лад</b>: <b>0</b> - відкрита струна, нічого не притискай; <b>1</b> - притисни струну біля 1-го ладу; <b>3</b> - біля 3-го. Читай зліва направо, жовтим - нота, яку граєш зараз.</li>
@@ -80,7 +80,13 @@ ${s.check ? `<div><h3 style="margin-top:0">Перевір себе</h3><p class=
         onUnsure() { say('Не впевнений, що чую: звучить кілька струн або шум. Заглуши зайві струни й зіграй одну. Помилкою це не рахую.', 'mut'); }
       });
     }
-    $('demo').onclick = () => { playing = true; E.playNotes(list.slice(i).length ? list.slice(i) : list, 0.75, k => { if (k < 0) { playing = false; paint(); } else $('brd').innerHTML = A.board(list, (list.slice(i).length ? list.slice(i) : list)[k], chord); }); };
+    const demo = gap => { playing = true; E.playNotes(list.slice(i).length ? list.slice(i) : list, gap, k => { if (k < 0) { playing = false; paint(); } else $('brd').innerHTML = A.board(list, (list.slice(i).length ? list.slice(i) : list)[k], chord); }); };
+    $('demo').onclick = () => demo(0.75);
+    $('slow').onclick = () => demo(1.5);
+    // Великий екран: ховаємо гриф і табулатуру, нота, струна й лад великі (читати з 2-3 м). Запам'ятовується.
+    const big = () => { el.classList.toggle('bighud', !!st.bigHud); $('bigB').firstElementChild.textContent = st.bigHud ? '⛶ Звичайний екран' : '⛶ Великий екран'; };
+    $('bigB').onclick = () => { st.bigHud = !st.bigHud; St.save(); big(); };
+    big();
     $('again').onclick = () => { E.quiet(); i = 0; err = 0; playing = false; paint(); say('Спочатку. Грай: ' + desc(list[0]) + '.', 'mut'); listen(); };
     $('recB').onclick = async () => {
       if (!E.on) return say('Спершу увімкни слух.', 'bad');

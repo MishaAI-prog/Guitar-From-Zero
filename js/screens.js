@@ -45,6 +45,7 @@
 <ol class="plan">${p.map((x, i) => `<li><i>${i + 1}</i><b>${x.t}</b><small>${esc(x.why)}</small></li>`).join('')}</ol>
 ${p.length ? '<button class="main big" id="startS">Почати заняття</button>' : '<button class="main big" data-g="songs">Мої пісні</button>'}</div>
 <div class="card"><p class="eyebrow">Чи все готово</p><ul class="ready">${ready.map(([ok, t, x, b]) => `<li class="${ok ? 'ok' : 'no'}"><span class="dot">${ok ? '✓' : '!'}</span><div><b>${t}</b><small>${x}</small></div>${b}</li>`).join('')}</ul>
+${(() => { const w = St.week(); return `<p class="small" style="margin:14px 0 0">🎯 Ціль тижня: <b>${w.done} з ${w.need}</b> днів по ${st.goalMin} хв${w.done >= w.need ? ' - виконано!' : ''} <span class="mut">(«Моя гітара» → «Щоденник»)</span></p>`; })()}
 <div class="stats" style="margin-top:18px"><div class="stat"><b>${doneN}<small style="font-size:16px"> / ${L.length}</small></b><span>уроків пройдено</span></div><div class="stat"><b>${St.streak()}</b><span>днів поспіль</span></div><div class="stat"><b>${U.mins(st.days[St.day()])}</b><span>хвилин гри сьогодні</span></div></div>
 ${self ? `<p class="small mut" style="margin-top:12px">◐ ${self} уроків пройдено без перевірки слухом. Вони повертатимуться в повторення, поки я не почую, що виходить.</p>` : ''}</div></div>
 <div class="grid" style="margin-top:16px">

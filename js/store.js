@@ -13,7 +13,7 @@
     notes: {},    // 'струна-лад' -> [вийшло, ні]
     ear: null,    // перевірка слуху: { day, ok }
     level: null,  // остання перевірка гучності: { day, ok }
-    gate: 0.004, boost: 'a', autoG: 1, vol: 0.9, theme: 'dark', dev: '', seen: false, skipSong: {}, tuneAuto: true, out: '', legendSeen: false, autoNext: true, gameEndless: false, mon: false, monVol: 1, newsSeen: '', t: 0, amp: 'clean', rev: false, lat: 0, oneMin: {}, guessLv: 'open', warmBpm: 60, myName: '', ny: true, cues: true, hint: true
+    gate: 0.004, boost: 'a', autoG: 1, vol: 0.9, theme: 'dark', dev: '', seen: false, skipSong: {}, tuneAuto: true, out: '', legendSeen: false, autoNext: true, gameEndless: false, mon: false, monVol: 1, newsSeen: '', t: 0, amp: 'clean', rev: false, lat: 0, oneMin: {}, guessLv: 'open', warmBpm: 60, myName: '', ny: true, cues: true, hint: true, bigHud: false, goalMin: 20, goalDays: 5
   });
   let st = blank();
   // Прогрес лежить у двох місцях: у пам'яті вікна (localStorage) і у файлі progress.json, який веде Guitar.exe
@@ -31,7 +31,7 @@
   if (!['clean', 'warm', 'drive'].includes(st.amp)) st.amp = 'clean';
   if (!(st.lat >= 0 && st.lat <= 600)) st.lat = 0;
   if (!(st.warmBpm >= 40 && st.warmBpm <= 200)) st.warmBpm = 60;
-  for (const [k, v, hi] of [['gate', 0.004, 0.03], ['vol', 0.9, 1.5], ['autoG', 1, 40], ['monVol', 1, 8]]) if (!(st[k] > 0 && st[k] <= hi)) st[k] = v;
+  for (const [k, v, hi] of [['gate', 0.004, 0.03], ['vol', 0.9, 1.5], ['autoG', 1, 40], ['monVol', 1, 8], ['goalMin', 20, 120], ['goalDays', 5, 7]]) if (!(st[k] > 0 && st[k] <= hi)) st[k] = v;
 
   let fileT = 0;
   const toFile = () => { fileT = 0; try { host.postMessage('save:' + JSON.stringify(st)); } catch (e) {} };
@@ -45,6 +45,8 @@
   if (host && (!ok(file) || pickOld === file)) save(); // файлу ще немає - створюємо; пам'ять вікна порожня чи старіша - відновлюємо з файлу
   const day = (n = 0) => { const d = new Date(); d.setDate(d.getDate() - n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   const streak = () => { let n = 0, i = st.days[day()] ? 0 : 1; while ((st.days[day(i)] || 0) > 0) { n++; i++; } return n; };
+  // Ціль тижня (з понеділка): скільки днів зіграно щонайменше goalMin хвилин.
+  const week = () => { const w = (new Date().getDay() + 6) % 7, days = [...Array(7)].map((_, i) => { const k = day(w - i), s = i <= w ? st.days[k] || 0 : 0; return { k, s, ok: s >= st.goalMin * 60, future: i > w, today: i === w }; }); return { days, done: days.filter(d => d.ok).length, need: st.goalDays }; };
   const tunedToday = () => Object.keys(st.tuned[day()] || {}).length === 6;
 
   // Резервна копія прогресу у файл і назад.
@@ -55,5 +57,5 @@
     const fresh = blank(); for (const k in fresh) st[k] = o[k] !== undefined && typeof o[k] === typeof fresh[k] ? o[k] : fresh[k];
     save();
   }
-  window.Store = { st, save, flush, day, streak, tunedToday, backup, restore };
+  window.Store = { st, save, flush, day, streak, week, tunedToday, backup, restore };
 })();

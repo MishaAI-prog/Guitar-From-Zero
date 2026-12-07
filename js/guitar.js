@@ -164,10 +164,15 @@ ${st.ear ? `<p class="small mut">Остання перевірка: ${st.ear.day
   // ---------- резервна копія прогресу ----------
   // ---------- щоденник і результати для друга ----------
   // Результати для друга - файл, який ти сам надсилаєш (наприклад, у Telegram). Програма нічого не надсилає в інтернет.
+  // Рекорди гри «Ноти летять»: зірки за рівні, найбільше очок, найдовша серія «без кінця».
+  function gameRec() {
+    const g = st.game || {}, lv = Object.entries(g).filter(([k, v]) => !k.endsWith(':inf') && v && typeof v.score === 'number'), inf = Object.entries(g).filter(([k, v]) => k.endsWith(':inf') && v && typeof v.n === 'number');
+    return { stars: lv.reduce((a, [, v]) => a + (v.stars || 0), 0), levels: lv.length, best: lv.reduce((a, [, v]) => Math.max(a, v.score), 0), streak: inf.reduce((a, [, v]) => Math.max(a, v.n), 0) };
+  }
   function mine(name) {
     const d = st.days, last7 = [0, 1, 2, 3, 4, 5, 6].reduce((a, i) => a + (d[St.day(i)] || 0), 0);
     const best = Object.entries(st.oneMin).map(([k, v]) => [k.replace('-', ' ↔ '), v.best]).sort((a, b) => b[1] - a[1]).slice(0, 3);
-    return { app: 'gitara-z-nulya-rezultaty', name: String(name || 'Я').slice(0, 30), day: St.day(), total: Math.round(Object.values(d).reduce((a, b) => a + b, 0) / 60), week: Math.round(last7 / 60), streak: St.streak(), lessons: Object.keys(st.done).length, warm: st.warmBpm, changes: best };
+    return { app: 'gitara-z-nulya-rezultaty', name: String(name || 'Я').slice(0, 30), day: St.day(), total: Math.round(Object.values(d).reduce((a, b) => a + b, 0) / 60), week: Math.round(last7 / 60), streak: St.streak(), lessons: Object.keys(st.done).length, warm: st.warmBpm, changes: best, game: gameRec() };
   }
   function cmpRow(t, a, b) { const w = typeof a === 'number' && typeof b === 'number' ? (a > b ? 0 : a < b ? 1 : -1) : -1; return `<tr><th>${t}</th><td>${w === 0 ? '<b>' + U.esc(a) + ' 🏆</b>' : U.esc(a)}</td><td>${w === 1 ? '<b>' + U.esc(b) + ' 🏆</b>' : U.esc(b)}</td></tr>`; }
   function diary(el) {
@@ -180,13 +185,23 @@ ${st.ear ? `<p class="small mut">Остання перевірка: ${st.ear.day
 <p class="eyebrow" style="margin-top:18px">Хвилини гри за 14 днів</p>
 <div class="bars">${days.map(k => { const v = st.days[k] || 0; return `<div title="${k}: ${U.mins(v)} хв"><small>${v ? U.mins(v) : ''}</small><i style="height:${Math.round(v / mx * 100)}%"></i><small>${k.slice(8)}</small></div>`; }).join('')}</div>
 <p class="small mut">Хвилини рахуються, коли я чую струни (слух увімкнено).</p>
+<h3>Ціль на тиждень</h3>
+<div class="row">Грати <select id="gMin">${[10, 15, 20, 30, 45, 60].map(v => `<option value="${v}">${v} хв</option>`).join('')}</select> на день, <select id="gDays">${[3, 4, 5, 6, 7].map(v => `<option value="${v}">${v} днів</option>`).join('')}</select> на тиждень</div>
+<div id="wk"></div>
 <h3>Рекорди</h3><ul class="flist">
 <li><b>Переходи акордів:</b> ${ch.length ? ch.map(([k, v]) => `${k.replace('-', ' ↔ ')}: ${v.best}`).join(' · ') : 'ще немає'}</li>
 <li><b>Розминка 1-2-3-4:</b> темп ${st.warmBpm}</li>
+<li><b>Гра «Ноти летять»:</b> ${(g => g.levels || g.streak ? `зірок ${g.stars} (рівнів пройдено ${g.levels}), найбільше очок ${g.best}${g.streak ? `, найдовша серія «без кінця» ${g.streak}` : ''}` : 'ще не грав')(gameRec())}</li>
 <li><b>Ноти в уроках:</b> ${notes[0] + notes[1] ? `правильно ${notes[0]} з ${notes[0] + notes[1]} (${Math.round(notes[0] / (notes[0] + notes[1]) * 100)}%)` : 'ще немає'}</li></ul></div>
 <div class="card" style="margin-top:16px"><h3 style="margin-top:0">Змагання з другом</h3>
 <p>Збережи свої результати у файл і надішли другу (наприклад, у Telegram). Він надішле свій, ти відкриєш його тут і побачиш, хто попереду. Програма сама нічого не надсилає в інтернет.</p>
 <div class="row"><label>Твоє ім'я <input id="fn" maxlength="30" value="${U.esc(st.myName || '')}"></label><button class="main" id="fs">Зберегти мої результати</button><button id="foB">Відкрити результати друга</button><input type="file" id="fo" accept=".json,application/json" hidden></div><div id="fc"></div></div>`;
+    const wk = () => { const w = St.week(), names = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];
+      $('wk').innerHTML = `<div class="week">${w.days.map((d, i) => `<div class="${d.ok ? 'ok' : ''}${d.today ? ' now' : ''}${d.future ? ' fut' : ''}" title="${d.k}: ${U.mins(d.s)} хв"><b>${d.ok ? '✓' : d.future ? '' : U.mins(d.s)}</b><small>${names[i]}</small></div>`).join('')}</div>
+<p>${w.done >= w.need ? `<b class="ok">Ціль тижня виконано: ${w.done} з ${w.need}!</b>` : `Виконано <b>${w.done} з ${w.need}</b> днів. ${w.days.find(d => d.today).ok ? 'Сьогодні вже є ✓' : `Сьогодні ще ${Math.max(0, st.goalMin - U.mins(w.days.find(d => d.today).s))} хв до цілі.`}`}</p>`; };
+    $('gMin').value = st.goalMin; $('gDays').value = st.goalDays;
+    $('gMin').onchange = () => { st.goalMin = +$('gMin').value; St.save(); wk(); }; $('gDays').onchange = () => { st.goalDays = +$('gDays').value; St.save(); wk(); };
+    wk();
     $('fn').onchange = () => { st.myName = $('fn').value.trim(); St.save(); };
     $('fs').onclick = () => { st.myName = $('fn').value.trim(); St.save(); const m = mine(st.myName); U.download(new Blob([JSON.stringify(m, null, 1)], { type: 'application/json' }), 'rezultaty-' + (m.name.replace(/[^\wа-яіїєґ]+/gi, '_') || 'ya') + '.json'); U.toast('Файл у «Завантаження». Надішли його другу.'); };
     $('foB').onclick = () => $('fo').click();
@@ -196,7 +211,7 @@ ${st.ear ? `<p class="small mut">Остання перевірка: ${st.ear.day
       if (!o || o.app !== 'gitara-z-nulya-rezultaty') return U.toast('Це не файл результатів цієї програми.');
       const m = mine(st.myName), num = x => typeof x === 'number' && isFinite(x) ? x : 0;
       $('fc').innerHTML = `<table class="cmp" style="margin-top:14px"><tr><th></th><th>${U.esc(m.name)}</th><th>${U.esc(String(o.name || 'Друг').slice(0, 30))}</th></tr>
-${cmpRow('Хвилин за 7 днів', m.week, num(o.week))}${cmpRow('Хвилин усього', m.total, num(o.total))}${cmpRow('Днів поспіль', m.streak, num(o.streak))}${cmpRow('Уроків пройдено', m.lessons, num(o.lessons))}${cmpRow('Темп розминки', m.warm, num(o.warm))}
+${cmpRow('Хвилин за 7 днів', m.week, num(o.week))}${cmpRow('Хвилин усього', m.total, num(o.total))}${cmpRow('Днів поспіль', m.streak, num(o.streak))}${cmpRow('Уроків пройдено', m.lessons, num(o.lessons))}${cmpRow('Темп розминки', m.warm, num(o.warm))}${cmpRow('Зірок у грі', m.game.stars, num(o.game && o.game.stars))}${cmpRow('Найбільше очок у грі', m.game.best, num(o.game && o.game.best))}${cmpRow('Серія «без кінця»', m.game.streak, num(o.game && o.game.streak))}
 ${cmpRow('Найкращі переходи', m.changes.map(x => x.join(': ')).join(', ') || '—', Array.isArray(o.changes) ? o.changes.slice(0, 3).map(x => String(x).slice(0, 20)).join(', ') || '—' : '—')}</table>
 <p class="small mut">Результати друга на ${U.esc(String(o.day || '?').slice(0, 10))}.</p>`;
     };
