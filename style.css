@@ -294,3 +294,14 @@ body:not(.host) #updS{display:none!important}
 .week div.now{box-shadow:inset 0 0 0 2px var(--t)}
 .week div.fut{opacity:.45}
 .week b{font-size:17px;min-height:1.3em}.week small{font-size:12px;opacity:.75}
+/* новорічний фон на все вікно: сніг за картками, гірлянда над смугою слуху, легкий нічний відтінок і замети внизу */
+.snowbg{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:0}
+body.ny main{position:relative;z-index:1}
+body.ny{background:radial-gradient(1100px 520px at 75% -8%,#d9e6f5 0%,transparent 70%) fixed,var(--bg)}
+:root[data-theme=dark] body.ny{background:radial-gradient(1100px 520px at 75% -8%,#1d3150 0%,transparent 70%) fixed,var(--bg)}
+.garland.top{position:absolute;top:0;left:0;right:0;height:14px;border-top:0}
+.garland.top i{width:6px;height:9px;margin-top:1px;opacity:.9}
+.drift{position:fixed;left:0;right:0;bottom:0;height:70px;pointer-events:none;z-index:0;
+  background:radial-gradient(60% 60px at 15% 100%,#ffffff 0 98%,transparent 100%),radial-gradient(45% 46px at 55% 100%,#ffffff 0 98%,transparent 100%),radial-gradient(50% 56px at 92% 100%,#ffffff 0 98%,transparent 100%);opacity:.5}
+:root[data-theme=dark] .drift{opacity:.06}
+@media(max-width:760px){.snowbg,.drift,.garland.top{display:none}}
