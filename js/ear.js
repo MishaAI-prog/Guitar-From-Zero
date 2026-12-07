@@ -58,13 +58,14 @@
   const mute = sec => { if (ac) muteUntil = Math.max(muteUntil, ac.currentTime + sec); };
 
   // ---------- голос програми: зразки звуку (струна змодельована, без записів) ----------
-  function pluck(m, t, vol) {
+  function pluck(m, t, vol, len) {
     ctx();
     if (!out) { const c = ac.createDynamicsCompressor(), lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5200; out = ac.createGain(); out.gain.value = st.vol; out.connect(lp); lp.connect(c); c.connect(ac.destination); }
     if (!tones[m]) { const x = C.tone(C.freqOf(m), ac.sampleRate, 1.8); tones[m] = ac.createBuffer(1, x.length, ac.sampleRate); tones[m].copyToChannel(x, 0); }
     const n = ac.createBufferSource(), g = ac.createGain(); n.buffer = tones[m]; g.gain.value = (vol || 0.25) * 1.6; n.connect(g); g.connect(out);
     t = t || ac.currentTime + 0.03; n.start(t); nodes.push(n);
-    muteUntil = Math.max(muteUntil, t + 2.1); // програма не слухає сама себе
+    if (len) { g.gain.setValueAtTime(g.gain.value, t + len * 0.5); g.gain.exponentialRampToValueAtTime(0.0001, t + len); n.stop(t + len + 0.02); }
+    if (!(len && cable)) muteUntil = Math.max(muteUntil, t + (len ? len + 0.05 : 2.1)); // програма не слухає сама себе (крім підказки, коли гітара кабелем)
   }
   function playNotes(list, gap = 0.7, onEach) {
     ctx(); quiet(); const t0 = ac.currentTime + 0.1;
@@ -78,6 +79,28 @@
   function click(t, strong) {
     ctx(); const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = strong ? 2000 : 1400;
     g.gain.setValueAtTime(strong ? 0.22 : 0.14, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05); o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.06); nodes.push(o);
+  }
+  // Сигнали, щоб менше дивитися на екран (вимикаються в «Підключенні»): нота вийшла, не та нота, крок зараховано, урок пройдено.
+  // Короткі й тихі синтезовані звуки. Поки звучать, програма себе не слухає.
+  // Гітара кабелем (звукова карта): звук програми в неї не потрапить, тож під час сигналів і підказки слухаємо далі.
+  // Мікрофон: на ці мить не слухаємо, щоб не прийняти свій звук за гру.
+  let cable = false;
+  const CUE = { ok: [[1568, 0, 0.09]], bad: [[220, 0, 0.16], [196, 0.09, 0.2]], step: [[1047, 0, 0.12], [1568, 0.1, 0.2]], done: [[784, 0, 0.14], [988, 0.12, 0.14], [1175, 0.24, 0.14], [1568, 0.36, 0.4]] };
+  function cue(kind) {
+    if (st.cues === false || !CUE[kind]) return;
+    ctx(); const t0 = ac.currentTime + 0.02, low = kind === 'bad';
+    let end = 0;
+    for (const [f, at, len] of CUE[kind]) {
+      const o = ac.createOscillator(), g = ac.createGain(), t = t0 + at; o.type = low ? 'triangle' : 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime((low ? 0.16 : 0.07) * st.vol, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + len + 0.02); end = Math.max(end, at + len);
+    }
+    if (!cable) muteUntil = Math.max(muteUntil, t0 + end + 0.05);
+  }
+  // Підказка наступної ноти: тихо і коротко (згасає за 0,6 с), щоб не заважати грати.
+  function hint(m, delay) {
+    if (st.hint === false) return;
+    pluck(m, (ctx(), ac.currentTime + (delay || 0.2)), 0.13, 0.6);
   }
   let timers = [];
   function quiet() {
@@ -121,7 +144,7 @@
       const umc = list.find(d => /umc|behringer/i.test(d.label));
       if (!id && !st.devPick && umc && umc.deviceId !== cur) return start(umc.deviceId);
       st.dev = cur || ''; St.save();
-      const me = list.find(d => d.deviceId === cur); if (me && me.label) ui.status('Я слухаю: ' + me.label.replace(/^.*\((.*)\).*$/, '$1') + '. Зіграй, і смужка рухатиметься', '');
+      const me = list.find(d => d.deviceId === cur); cable = !!(me && /umc|behringer|focusrite|scarlett|steinberg|presonus|audient|m-audio|irig|guitar|instrument|line in/i.test(me.label)); if (me && me.label) ui.status('Я слухаю: ' + me.label.replace(/^.*\((.*)\).*$/, '$1') + '. Зіграй, і смужка рухатиметься', '');
       ui.devices(list.map((d, i) => ({ id: d.deviceId, name: d.label || 'Вхід ' + (i + 1), on: d.deviceId === cur })));
       return true;
     } catch (e) {
@@ -257,7 +280,7 @@
   }
 
   window.Ear = {
-    ui, start, stop, ctx, setOut, outputs, setMon, setMonVol, setAmp, delayMs, pluck, playNotes, strumChord, click, quiet, mute, setVol, setBoost, long, recSelf, recordRaw,
+    ui, start, stop, ctx, setOut, outputs, cue, hint, setMon, setMonVol, setAmp, delayMs, pluck, playNotes, strumChord, click, quiet, mute, setVol, setBoost, long, recSelf, recordRaw,
     listen(x) { L = x || null; nt = { on: ac ? ac.currentTime : 0, cand: null, n: 0, used: null, mix: 0, track: false }; th = []; chordAt = 0; },
     set onAnyHit(f) { anyHit = f; },
     get on() { return !!an; }, get rate() { return ac ? ac.sampleRate : 48000; }, get now() { return ac ? ac.currentTime : 0; },

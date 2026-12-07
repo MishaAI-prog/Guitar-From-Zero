@@ -73,8 +73,8 @@ ${s.check ? `<div><h3 style="margin-top:0">Перевір себе</h3><p class=
           const [sv, fv] = list[i], r = C.judge(mid, sv, fv);
           if ($('hear')) $('hear').textContent = C.nameOf(near);
           const key = sv + '-' + fv, v = st.notes[key] = st.notes[key] || [0, 0];
-          if (r.ok && n >= 4) { v[0]++; i++; if (i >= list.length) finish(); else { say(r.text + ' Далі: ' + desc(list[i]) + '.', 'ok'); paint(); } return true; }
-          if (!r.ok && n >= 8) { v[1]++; err++; say(r.text, 'bad'); return true; }
+          if (r.ok && n >= 4) { v[0]++; i++; if (i >= list.length) finish(); else { say(r.text + ' Далі: ' + desc(list[i]) + '.', 'ok'); paint(); E.cue('ok'); E.hint(C.midiAt(list[i][0], list[i][1]), 0.15); } return true; }
+          if (!r.ok && n >= 8) { v[1]++; err++; say(r.text, 'bad'); E.cue('bad'); return true; }
           return false;
         },
         onUnsure() { say('Не впевнений, що чую: звучить кілька струн або шум. Заглуши зайві струни й зіграй одну. Помилкою це не рахую.', 'mut'); }
@@ -114,8 +114,8 @@ ${s.check ? `<div><h3 style="margin-top:0">Перевір себе</h3><p class=
       E.listen({ onChord(v) {
         if (i >= list.length) return;
         const r = S.judgeChord(v, list[i]);
-        if (r.ok) { i++; paint(); if (i >= list.length) { E.listen(null); const lim = R.limit(list.length); if (err <= lim) { say(`Готово! Помилок: ${err}.`, 'ok'); o.pass('ok'); } else say(`Помилок ${err}, а можна не більше ${lim}. Ще раз, повільніше.`, 'bad'); } else say(r.text + ' Далі ' + list[i] + '.', 'ok'); }
-        else { err++; say(r.text, 'bad'); }
+        if (r.ok) { i++; paint(); if (i < list.length) E.cue('ok'); if (i >= list.length) { E.listen(null); const lim = R.limit(list.length); if (err <= lim) { say(`Готово! Помилок: ${err}.`, 'ok'); o.pass('ok'); } else say(`Помилок ${err}, а можна не більше ${lim}. Ще раз, повільніше.`, 'bad'); } else say(r.text + ' Далі ' + list[i] + '.', 'ok'); }
+        else { err++; say(r.text, 'bad'); E.cue('bad'); }
       } });
     }
     $('demo').onclick = () => E.strumChord(list[Math.min(i, list.length - 1)]);

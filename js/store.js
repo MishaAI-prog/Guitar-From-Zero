@@ -13,7 +13,7 @@
     notes: {},    // 'струна-лад' -> [вийшло, ні]
     ear: null,    // перевірка слуху: { day, ok }
     level: null,  // остання перевірка гучності: { day, ok }
-    gate: 0.004, boost: 'a', autoG: 1, vol: 0.9, theme: 'dark', dev: '', seen: false, skipSong: {}, tuneAuto: true, out: '', legendSeen: false, autoNext: true, gameEndless: false, mon: false, monVol: 1, newsSeen: '', t: 0, amp: 'clean', rev: false, lat: 0, oneMin: {}, guessLv: 'open', warmBpm: 60, myName: '', ny: true
+    gate: 0.004, boost: 'a', autoG: 1, vol: 0.9, theme: 'dark', dev: '', seen: false, skipSong: {}, tuneAuto: true, out: '', legendSeen: false, autoNext: true, gameEndless: false, mon: false, monVol: 1, newsSeen: '', t: 0, amp: 'clean', rev: false, lat: 0, oneMin: {}, guessLv: 'open', warmBpm: 60, myName: '', ny: true, cues: true, hint: true
   });
   let st = blank();
   // Прогрес лежить у двох місцях: у пам'яті вікна (localStorage) і у файлі progress.json, який веде Guitar.exe

@@ -78,7 +78,7 @@ ${self ? `<p class="small mut" style="margin-top:12px">◐ ${self} уроків 
       let res = null;
       const o = {
         gate(open, why) { $('nextB').disabled = !open && !res; $('why').textContent = open || res ? '' : why || ''; },
-        pass(r) { res = res === 'ok' ? 'ok' : r; $('nextB').disabled = false; $('why').innerHTML = r === 'ok' ? '<span class="ok">✓ Зараховано</span>' : r === 'self' ? '◐ Позначено: без перевірки слухом' : ''; if (r === 'ok' && (s.tuner || Steps.practical(s))) autoNext(() => $('nextB'), () => $('why')); },
+        pass(r) { if (r === 'ok' && res !== 'ok') E.cue('step'); res = res === 'ok' ? 'ok' : r; $('nextB').disabled = false; $('why').innerHTML = r === 'ok' ? '<span class="ok">✓ Зараховано</span>' : r === 'self' ? '◐ Позначено: без перевірки слухом' : ''; if (r === 'ok' && (s.tuner || Steps.practical(s))) autoNext(() => $('nextB'), () => $('why')); },
         onNext: null, keys: null
       };
       clean = Steps.mount($('stp'), s, o);
@@ -166,6 +166,7 @@ ${opt.session ? '' : '<button id="toCourse" class="ghost">← Усі уроки<
           res = r; const prev = st.pass[k]; st.pass[k] = prev === 'ok' || r === 'ok' ? 'ok' : prev === 'read' && r === 'self' ? 'self' : r; St.save();
           $('nextB').disabled = false; $('why').innerHTML = r === 'ok' ? '<span class="ok">✓ Зараховано: я це почув</span>' : r === 'self' ? '◐ Позначено: без перевірки слухом' : '';
           el.querySelectorAll('.steps i')[i].className = 'c';
+          if (r === 'ok' && Steps.practical(s)) E.cue('step');
           if (r === 'ok' && Steps.practical(s)) autoNext(() => $('nextB'), () => $('why'));
         },
         onNext: null, keys: null
@@ -178,7 +179,7 @@ ${opt.session ? '' : '<button id="toCourse" class="ghost">← Усі уроки<
         if (!st.pass[k]) { st.pass[k] = Steps.practical(s) ? 'self' : 'read'; St.save(); }
         if (i + 1 < l.steps.length) { i++; show(); return; }
         const anySelf = l.steps.some((x, j) => Steps.practical(x) && st.pass[key(l, j)] === 'self');
-        st.done[l.id] = anySelf ? 'self' : 'ok'; R.add(st.rep, l.id, today()); St.save();
+        st.done[l.id] = anySelf ? 'self' : 'ok'; R.add(st.rep, l.id, today()); St.save(); E.cue('done');
         if (opt.onDone) return opt.onDone(st.done[l.id]);
         doneScreen(el, l);
       };

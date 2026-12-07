@@ -35,6 +35,9 @@
 <div class="row" style="margin-top:6px"><button id="outT">▶ Перевірити звук</button></div>
 <p class="small mut">Це вибір лише для програми, Windows не змінюється. Якщо не чуєш зразків: вибери тут динаміки комп'ютера, або встав навушники в гніздо PHONES на коробочці й прокрути ручку PHONES вправо.</p>
 <label class="row" style="margin-top:10px"><input type="checkbox" id="autoN"> Сам переходити далі, коли я почув, що крок вийшов (через 3 с)</label>
+<label class="row" style="margin-top:6px"><input type="checkbox" id="cueC"> Звукові сигнали: дзвіночок, коли нота вийшла, низький звук, коли не та, мелодія, коли урок пройдено</label>
+<label class="row" style="margin-top:6px"><input type="checkbox" id="hintC"> Підказка на слух: після правильної ноти тихо граю наступну</label>
+<p class="small mut">Так можна менше дивитися на екран. Поки звучить сигнал чи підказка (менше секунди), я тебе не слухаю.</p>
 <label class="row" style="margin-top:10px">Гучність зразків <input type="range" id="vol" min="0.1" max="1.5" step="0.05" value="${st.vol}"></label>
 <div class="note" id="hearNow">${E.on ? 'Слух увімкнено. Зіграй струну.' : 'Слух поки вимкнено.'}</div></div></div>
 <div class="card" style="margin-top:16px" id="monC"><h3 style="margin-top:0">Чути гітару в навушниках через комп'ютер (і Bluetooth)</h3>
@@ -54,6 +57,8 @@
 <div class="card" style="margin-top:16px"><h3 style="margin-top:0">Без коробочки</h3><p>Можна й через мікрофон ноутбука, але він чує гірше: шум, кімнату, голос. Тоді грай ближче до мікрофона, у тиші, а метроном слухай у навушниках.</p></div>`;
     $('boost').value = st.boost; $('boost').onchange = () => E.setBoost($('boost').value);
     $('vol').oninput = () => E.setVol(+$('vol').value);
+    $('cueC').checked = st.cues !== false; $('cueC').onchange = () => { st.cues = $('cueC').checked; St.save(); E.cue('step'); };
+    $('hintC').checked = st.hint !== false; $('hintC').onchange = () => { st.hint = $('hintC').checked; St.save(); E.hint(C.midiAt(1, 3)); };
     $('autoN').checked = st.autoNext !== false; $('autoN').onchange = () => { st.autoNext = $('autoN').checked; St.save(); };
     // Bluetooth-навушники мають два виходи: Stereo (музика) і Hands-Free (дзвінки: один канал, 16 кГц, глухий звук, більша затримка).
     // Програма нічого не перемикає сама: лише попереджає і пропонує кнопку.
