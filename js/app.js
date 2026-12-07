@@ -32,11 +32,22 @@
   $('news').addEventListener('close', () => { if (N[0] && st.newsSeen !== N[0].id) { st.newsSeen = N[0].id; St.save(); } });
   // повний екран: у вікні програми це робить сама програма (F11), у браузері - звичайний повний екран
   const host = window.chrome && window.chrome.webview;
+  // Перевірка оновлення: кнопка в «Що нового» і на «Сьогодні» (.updB / .updT). updState пам'ятає останню відповідь, щоб «Сьогодні» її показало знову.
+  const updText = { busy: 'Перевіряю…', updated: 'Нову версію завантажено. Натисни «Оновити зараз».', latest: 'У тебе найновіша версія.', offline: 'Не вдалося перевірити: немає інтернету або GitHub не відповідає. Спробуй пізніше.', dev: 'Це копія розробника: вона оновлюється не тут.' };
+  window.updState = '';
+  window.updPaint = () => {
+    const s = window.updState;
+    document.querySelectorAll('.updT').forEach(t => { t.textContent = updText[s] || ''; });
+    document.querySelectorAll('.updB').forEach(b => { b.disabled = s === 'busy'; });
+    document.querySelectorAll('.updNow').forEach(b => { b.hidden = s !== 'updated'; });
+  };
+  window.updCheck = () => { if (!host) return; window.updState = 'busy'; window.updPaint(); host.postMessage('check'); };
+  window.updNow = () => { Store.save(); Store.flush(); setTimeout(() => location.reload(), 300); };
   if (host) { document.body.classList.add('host'); host.addEventListener('message', e => {
-    if (e.data === 'updated') { if ($('updT')) $('updT').textContent = 'Нову версію завантажено. Перезапусти програму або натисни F5.'; return U.toast('Вийшло оновлення, його вже завантажено. Перезапусти програму (або натисни F5), і я покажу, що нового.', 15000); }
-    if (e.data === 'latest' || e.data === 'offline' || e.data === 'dev') { $('updB').disabled = false; $('updT').textContent = { latest: 'У тебе найновіша версія.', offline: 'Не вдалося перевірити: немає інтернету або GitHub не відповідає. Спробуй пізніше.', dev: 'Це копія розробника: вона оновлюється не тут.' }[e.data]; return; }
+    if (e.data === 'updated') { window.updState = 'updated'; window.updPaint(); return U.toast('Вийшло оновлення, його вже завантажено. Натисни «Оновити зараз» на «Сьогодні» (або F5), і я покажу, що нового.', 15000); }
+    if (e.data === 'latest' || e.data === 'offline' || e.data === 'dev') { window.updState = e.data; window.updPaint(); return; }
     $('fullB').lastElementChild.textContent = e.data === 'full-on' ? 'Вийти з повного екрана (F11)' : 'На весь екран (F11)'; }); }
-  if (host) { $('updRow').hidden = false; $('updB').onclick = () => { $('updB').disabled = true; $('updT').textContent = 'Перевіряю…'; host.postMessage('check'); }; }
+  if (host) { $('updRow').hidden = false; $('updB').onclick = window.updCheck; $('updN').onclick = window.updNow; }
   $('fullB').onclick = () => { if (host) host.postMessage('full'); else if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); };
   // Вихід: перше натискання питає, друге закриває програму (прогрес уже збережено).
   let quitT = 0;
