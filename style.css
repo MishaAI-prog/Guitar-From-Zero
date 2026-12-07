@@ -256,3 +256,15 @@ button.b2{padding:7px 14px}
 .tl{position:relative;height:38px;margin:14px auto 6px;max-width:560px;border-radius:12px;background:#ffffff0d}.tl .mid{position:absolute;left:50%;top:4px;bottom:4px;width:2px;background:var(--ok)}.tl b{position:absolute;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--warn,#e0a040)}.tl b.ok{background:var(--ok)}
 .bars{display:flex;align-items:flex-end;gap:6px;height:140px;margin-top:10px}.bars div{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end}.bars i{display:block;width:100%;background:var(--acc,#f0b54f);border-radius:6px 6px 2px 2px;min-height:2px}.bars small{font-size:11px;opacity:.7}
 .cmp td,.cmp th{padding:6px 12px;text-align:left}
+
+/* новорічний настрій (js/winter.js): сніг лише в бічному меню, гірлянда, шапочка на значку */
+aside .snow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+aside>*:not(.snow):not(.garland){position:relative;z-index:1}
+.garland{position:absolute;top:0;left:0;right:0;height:16px;display:flex;justify-content:space-around;pointer-events:none;z-index:2;border-top:1px solid #ffffff22}
+.garland i{width:6px;height:9px;border-radius:50% 50% 45% 45%;margin-top:2px;opacity:.75;animation:nyglow 3s ease-in-out infinite}
+.garland i:nth-child(4n+1){background:#f0b54f}.garland i:nth-child(4n+2){background:#e5534b}.garland i:nth-child(4n+3){background:#57ab5a}.garland i:nth-child(4n){background:#6cb6ff}
+@keyframes nyglow{50%{opacity:.3}}
+body.ny .brand{position:relative}
+.brand .nyhat{position:absolute;left:14px;top:-9px;width:30px;height:22px;transform:rotate(-14deg);pointer-events:none}
+.nyline{margin:-4px 0 10px;font-size:14.5px;color:#cfd8e3}
+@media(max-width:760px){aside .snow,.garland,.brand .nyhat{display:none}}

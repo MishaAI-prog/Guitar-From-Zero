@@ -40,7 +40,7 @@
     ];
     el.innerHTML = `<div class="hero">
 <div class="card today"><p class="eyebrow" style="color:#b7b2a6">${new Date().toLocaleDateString('uk-UA', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-<h2>${p.length ? 'Сьогоднішнє заняття' : 'Курс пройдено!'}</h2>
+<h2>${p.length ? 'Сьогоднішнє заняття' : 'Курс пройдено!'}</h2>${window.Winter ? Winter.line() : ''}
 <p class="mut">${p.length ? 'Близько 15 хвилин. Я веду по кроках, тобі треба тільки грати.' : 'Повторюй пісні з курсу, вчи свою музику в «Мої пісні» і грай з гуртом.'}</p>
 <ol class="plan">${p.map((x, i) => `<li><i>${i + 1}</i><b>${x.t}</b><small>${esc(x.why)}</small></li>`).join('')}</ol>
 ${p.length ? '<button class="main big" id="startS">Почати заняття</button>' : '<button class="main big" data-g="songs">Мої пісні</button>'}</div>
