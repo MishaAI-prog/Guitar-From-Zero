@@ -25,9 +25,16 @@
   // що нового: список змін; після оновлення показуємо один раз
   const N = window.News || [];
   const li = a => a.map(t => `<li>${U.esc(t)}</li>`).join('');
-  const drawNews = () => { $('newsL').innerHTML = N.map(n => `<section class="news"><h3>${U.esc(n.date)}</h3>${n.added.length ? `<p class="small mut">Нове</p><ul>${li(n.added)}</ul>` : ''}${n.fixed.length ? `<p class="small mut">Виправлено</p><ul>${li(n.fixed)}</ul>` : ''}</section>`).join(''); };
-  const openNews = () => { drawNews(); $('news').showModal(); $('news').scrollTop = 0; };
-  $('newsB').onclick = openNews;
+  // Показуємо коротко: після оновлення лише нове (чого ще не бачив), інакше 3 останні записи. Решта за кнопкою «Показати раніші».
+  const drawNews = (fresh) => {
+    let k = fresh ? N.findIndex(n => n.id === st.newsSeen) : -1; if (k < 1) k = Math.min(3, N.length);
+    const one = n => `<section class="news"><h3>${U.esc(n.date)}</h3>${n.added.length ? `<p class="small mut">Нове</p><ul>${li(n.added)}</ul>` : ''}${n.fixed.length ? `<p class="small mut">Виправлено</p><ul>${li(n.fixed)}</ul>` : ''}</section>`;
+    $('newsL').innerHTML = N.slice(0, k).map(one).join('') + (k < N.length ? '<button class="ghost" id="newsMore" style="margin-top:12px">Показати раніші зміни</button>' : '');
+    const m = $('newsMore'); if (m) m.onclick = () => { $('newsL').innerHTML = N.map(one).join(''); };
+  };
+  const openNews = fresh => { drawNews(fresh === true); $('news').showModal(); $('news').scrollTop = 0; };
+  $('newsB').onclick = () => openNews(false);
+  $('newsC').onclick = () => $('news').close();
   $('newsX').onclick = () => $('news').close();
   $('news').addEventListener('close', () => { if (N[0] && st.newsSeen !== N[0].id) { st.newsSeen = N[0].id; St.save(); } });
   // повний екран: у вікні програми це робить сама програма (F11), у браузері - звичайний повний екран
@@ -63,5 +70,5 @@
 
   U.go('today');
   if (!st.seen) { $('help').showModal(); if (N[0]) { st.newsSeen = N[0].id; St.save(); } } // перший запуск: спершу довідка, а не список змін
-  else if (N[0] && st.newsSeen !== N[0].id) openNews();
+  else if (N[0] && st.newsSeen !== N[0].id) openNews(true);
 })();

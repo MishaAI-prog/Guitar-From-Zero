@@ -272,3 +272,9 @@ body.ny .brand{position:relative}
 body:not(.host) #updS{display:none!important}
 #updS:disabled{opacity:.6}
 #updS.hot{background:#f0b54f;color:#1a1206}
+/* «Що нового»: заголовок з ✕ і кнопка «Зрозуміло» завжди видно, гортається лише список */
+#news{padding-top:0;padding-bottom:0}
+#news .dhead{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--s1);padding:22px 0 8px}
+#news .dhead h2{margin:0}
+#news .dx{font-size:18px;padding:6px 12px;line-height:1}
+#news .dfoot{position:sticky;bottom:0;background:var(--s1);padding:14px 0 22px;margin-top:8px;border-top:1px solid var(--line)}
