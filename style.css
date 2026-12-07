@@ -268,3 +268,7 @@ body.ny .brand{position:relative}
 .brand .nyhat{position:absolute;left:14px;top:-9px;width:30px;height:22px;transform:rotate(-14deg);pointer-events:none}
 .nyline{margin:-4px 0 10px;font-size:14.5px;color:#cfd8e3}
 @media(max-width:760px){aside .snow,.garland,.brand .nyhat{display:none}}
+/* оновлення в меню: лише у вікні програми; коли нову версію завантажено, кнопка світиться */
+body:not(.host) #updS{display:none!important}
+#updS:disabled{opacity:.6}
+#updS.hot{background:#f0b54f;color:#1a1206}

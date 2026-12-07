@@ -46,13 +46,11 @@
 ${p.length ? '<button class="main big" id="startS">Почати заняття</button>' : '<button class="main big" data-g="songs">Мої пісні</button>'}</div>
 <div class="card"><p class="eyebrow">Чи все готово</p><ul class="ready">${ready.map(([ok, t, x, b]) => `<li class="${ok ? 'ok' : 'no'}"><span class="dot">${ok ? '✓' : '!'}</span><div><b>${t}</b><small>${x}</small></div>${b}</li>`).join('')}</ul>
 <div class="stats" style="margin-top:18px"><div class="stat"><b>${doneN}<small style="font-size:16px"> / ${L.length}</small></b><span>уроків пройдено</span></div><div class="stat"><b>${St.streak()}</b><span>днів поспіль</span></div><div class="stat"><b>${U.mins(st.days[St.day()])}</b><span>хвилин гри сьогодні</span></div></div>
-${window.chrome && window.chrome.webview ? '<div class="row upd2" style="margin-top:14px"><button class="updB" id="updB2">⟳ Перевірити оновлення</button><button class="main updNow" id="updN2" hidden>Оновити зараз</button><span class="mut small updT"></span></div>' : ''}
 ${self ? `<p class="small mut" style="margin-top:12px">◐ ${self} уроків пройдено без перевірки слухом. Вони повертатимуться в повторення, поки я не почую, що виходить.</p>` : ''}</div></div>
 <div class="grid" style="margin-top:16px">
 <div class="card"><p class="eyebrow">Чесно</p><p>Я чую ноти, акорди й ритм, але <b>не бачу рук</b>. Тому в уроках є пункти «перевір сам». Найкраще для постави: 1-2 уроки з живим учителем на початку.</p></div>
 <div class="card"><p class="eyebrow">Пальці</p><p>Кінчики пальців спершу болять: шкіра звикає за 2-4 тижні. Грай короткими підходами. <b>Сильний біль, біль у зап'ясті чи оніміння: зупинись.</b></p><p class="small mut">Джерело: ${U.srcLinks(SRC, ['pain'])}</p></div></div>`;
     if ($('startS')) $('startS').onclick = () => U.go('session');
-    if ($('updB2')) { $('updB2').onclick = window.updCheck; $('updN2').onclick = window.updNow; window.updPaint(); }
     el.querySelectorAll('[data-g]').forEach(b => { b.onclick = () => { const [a, t] = b.dataset.g.split(':'); U.go(a, t); }; });
   };
 

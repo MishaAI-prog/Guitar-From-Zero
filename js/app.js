@@ -40,14 +40,16 @@
     document.querySelectorAll('.updT').forEach(t => { t.textContent = updText[s] || ''; });
     document.querySelectorAll('.updB').forEach(b => { b.disabled = s === 'busy'; });
     document.querySelectorAll('.updNow').forEach(b => { b.hidden = s !== 'updated'; });
+    const m = $('updS'); if (m) { m.lastElementChild.textContent = { busy: 'Перевіряю…', updated: 'Оновити зараз', latest: 'Найновіша версія ✓', offline: 'Немає інтернету', dev: 'Копія розробника' }[s] || 'Перевірити оновлення'; m.classList.toggle('hot', s === 'updated'); }
   };
-  window.updCheck = () => { if (!host) return; window.updState = 'busy'; window.updPaint(); host.postMessage('check'); };
+  let asked = false; // перевірку запустила людина: тоді відповідь показуємо й підказкою внизу
+  window.updCheck = () => { if (!host) return; asked = true; window.updState = 'busy'; window.updPaint(); host.postMessage('check'); };
   window.updNow = () => { Store.save(); Store.flush(); setTimeout(() => location.reload(), 300); };
   if (host) { document.body.classList.add('host'); host.addEventListener('message', e => {
-    if (e.data === 'updated') { window.updState = 'updated'; window.updPaint(); return U.toast('Вийшло оновлення, його вже завантажено. Натисни «Оновити зараз» на «Сьогодні» (або F5), і я покажу, що нового.', 15000); }
-    if (e.data === 'latest' || e.data === 'offline' || e.data === 'dev') { window.updState = e.data; window.updPaint(); return; }
+    if (e.data === 'updated') { window.updState = 'updated'; window.updPaint(); asked = false; return U.toast('Вийшло оновлення, його вже завантажено. Натисни «Оновити зараз» у меню зліва (або F5), і я покажу, що нового.', 15000); }
+    if (e.data === 'latest' || e.data === 'offline' || e.data === 'dev') { window.updState = e.data; window.updPaint(); if (asked) U.toast(updText[e.data], 6000); asked = false; return; }
     $('fullB').lastElementChild.textContent = e.data === 'full-on' ? 'Вийти з повного екрана (F11)' : 'На весь екран (F11)'; }); }
-  if (host) { $('updRow').hidden = false; $('updB').onclick = window.updCheck; $('updN').onclick = window.updNow; }
+  if (host) { $('updRow').hidden = false; $('updB').onclick = window.updCheck; $('updN').onclick = window.updNow; $('updS').onclick = () => window.updState === 'updated' ? window.updNow() : window.updCheck(); }
   $('fullB').onclick = () => { if (host) host.postMessage('full'); else if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); };
   // Вихід: перше натискання питає, друге закриває програму (прогрес уже збережено).
   let quitT = 0;
