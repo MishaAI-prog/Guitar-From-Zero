@@ -31,6 +31,7 @@
 <label class="row" style="margin-top:10px">Чутливість у програмі <select id="boost"><option value="a">сама підбирає</option><option value="1">звичайна</option><option value="4">вища</option><option value="12">висока</option><option value="35">найвища</option></select></label>
 <p class="small mut">Це підсилення лише всередині програми. Спершу краще правильно виставити ручку GAIN.</p>
 <label class="row" style="margin-top:10px">Куди грати звук програми <select id="outS"><option value="">як у Windows</option></select></label>
+<div class="note stop" id="outW" hidden></div>
 <div class="row" style="margin-top:6px"><button id="outT">▶ Перевірити звук</button></div>
 <p class="small mut">Це вибір лише для програми, Windows не змінюється. Якщо не чуєш зразків: вибери тут динаміки комп'ютера, або встав навушники в гніздо PHONES на коробочці й прокрути ручку PHONES вправо.</p>
 <label class="row" style="margin-top:10px"><input type="checkbox" id="autoN"> Сам переходити далі, коли я почув, що крок вийшов (через 3 с)</label>
@@ -54,8 +55,22 @@
     $('boost').value = st.boost; $('boost').onchange = () => E.setBoost($('boost').value);
     $('vol').oninput = () => E.setVol(+$('vol').value);
     $('autoN').checked = st.autoNext !== false; $('autoN').onchange = () => { st.autoNext = $('autoN').checked; St.save(); };
-    E.outputs().then(list => { const s = $('outS'); if (!s) return; list.filter(d => d.deviceId !== 'default').forEach((d, i) => s.add(new Option(d.label || 'Вихід ' + (i + 1), d.deviceId))); s.value = st.out; if (s.value !== st.out) s.value = ''; }).catch(() => {});
-    $('outS').onchange = () => { E.setOut($('outS').value); E.pluck(C.OPEN[1]); };
+    // Bluetooth-навушники мають два виходи: Stereo (музика) і Hands-Free (дзвінки: один канал, 16 кГц, глухий звук, більша затримка).
+    // Програма нічого не перемикає сама: лише попереджає і пропонує кнопку.
+    let outs = [];
+    const isHF = l => /hands-?free|headset|головной телефон|гарнітур/i.test(l || '');
+    const twin = d => { const m = /\(([^)\s]+)/.exec(d.label || ''), w = m && m[1]; return w ? outs.find(o => o.deviceId !== 'default' && !isHF(o.label) && (o.label || '').includes(w)) : null; };
+    const outWarn = () => {
+      const w = $('outW'); if (!w) return;
+      const id = $('outS').value || 'default', d = outs.find(o => o.deviceId === id);
+      if (!d || !isHF(d.label)) { w.hidden = true; return; }
+      const t = twin(d);
+      w.hidden = false;
+      w.innerHTML = `<b>Цей вихід для дзвінків</b> (Hands-Free): звук глухий, як у телефоні, і запізнюється більше. ${t ? `Для гітари краще <b>${U.esc(t.label)}</b>. <button class="main" id="outFix">Вибрати його</button>` : 'Для гітари краще вибрати вихід цих самих навушників, де написано <b>Stereo</b> або «Навушники».'}${id === 'default' ? ' Цей вихід зараз вибрано у Windows. Тут можна вибрати інший лише для програми, Windows не зміниться.' : ''}`;
+      const b = $('outFix'); if (b) b.onclick = () => { $('outS').value = t.deviceId; $('outS').onchange(); };
+    };
+    E.outputs().then(list => { outs = list; const s = $('outS'); if (!s) return; list.filter(d => d.deviceId !== 'default').forEach((d, i) => s.add(new Option((d.label || 'Вихід ' + (i + 1)) + (isHF(d.label) ? ' · для дзвінків, гірший звук' : ''), d.deviceId))); s.value = st.out; if (s.value !== st.out) s.value = ''; outWarn(); }).catch(() => {});
+    $('outS').onchange = () => { E.setOut($('outS').value); E.pluck(C.OPEN[1]); outWarn(); };
     const monNote = () => { const n = $('monN'); if (!n) return; const d = E.delayMs();
       n.innerHTML = !st.mon ? 'Вимкнено: гітару в навушниках через програму не чути.' : !E.on ? 'Увімкнено, але слух вимкнено. Натисни «Увімкнути слух».' : 'Увімкнено: зіграй, і почуєш гітару в навушниках.' + (d ? ` Затримка програми й виходу: приблизно ${d} мс (Bluetooth може додати ще).` : ''); };
     $('monOn').checked = !!st.mon; $('monOn').onchange = () => { E.setMon($('monOn').checked); monNote(); };
