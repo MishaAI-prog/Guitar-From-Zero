@@ -83,6 +83,7 @@ ${self ? `<p class="small mut" style="margin-top:12px">◐ ${self} уроків 
         onNext: null, keys: null
       };
       clean = Steps.mount($('stp'), s, o);
+      $('stp').querySelectorAll('button.b2').forEach(b => { const x = b.querySelector('small'); if (x && !b.title) b.title = x.textContent; }); // підпис кнопки - у підказці, щоб урок поміщався
       bindKeys(o, () => $('nextB')); bindStrum(() => $('nextB'), Steps.kindOf(s) === 'read');
       $('nextB').onclick = () => {
         if (o.onNext && !res) o.onNext();
@@ -173,6 +174,7 @@ ${opt.session ? '' : '<button id="toCourse" class="ghost">← Усі уроки<
         onNext: null, keys: null
       };
       clean = Steps.mount($('stp'), s, o);
+      $('stp').querySelectorAll('button.b2').forEach(b => { const x = b.querySelector('small'); if (x && !b.title) b.title = x.textContent; }); // підпис кнопки - у підказці, щоб урок поміщався
       bindKeys(o, () => $('nextB')); bindStrum(() => $('nextB'), Steps.kindOf(s) === 'read');
       $('prevB').onclick = () => { i--; show(); };
       $('nextB').onclick = () => {

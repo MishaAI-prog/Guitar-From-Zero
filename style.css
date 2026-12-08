@@ -314,3 +314,12 @@ body.ny{background:radial-gradient(1100px 520px at 75% -8%,#d9e6f5 0%,transparen
 .snd .fxs{display:grid;gap:2px;margin-bottom:6px}.snd output{min-width:2.2em;text-align:right;font-variant-numeric:tabular-nums}
 .snd input[type=range]{flex:1}
 .sndTip{margin:8px 0 0}.sndTip button.sm{padding:3px 10px;font-size:13px;margin-left:4px}
+/* компактніше: смуга слуху в один рядок, кнопки уроку без підписів (підпис у підказці), щоб урок поміщався на екрані */
+@media(min-width:761px){.ear{flex-wrap:nowrap;padding-block:8px}}
+#dev{flex:0 1 240px;max-width:240px;min-width:0;padding:6px 10px;font-size:14px;text-overflow:ellipsis}
+#earT{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sndB{margin-left:0;padding:7px 12px}#mic{white-space:nowrap}
+#stp button.b2 small{display:none}
+#stp button.b2{padding:7px 13px;font-size:14.5px}
+#stp .row{gap:8px}
+@media(max-width:1200px){#dev{flex-basis:170px;max-width:170px}}
