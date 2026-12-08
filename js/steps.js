@@ -137,12 +137,14 @@ ${s.check ? `<div><h3 style="margin-top:0">Перевір себе</h3><p class=
   // Спершу 4 клацання «слухай», потім удар на кожне клацання. Після кожного удару в його клітинці видно: вчасно, рано чи пізно.
   // Стала затримка (навушники, Bluetooth) не заважає: рахуємо, наскільки удари рівні між собою, а не відносно клацання.
   function rhythm(el, s, o) {
-    const sub = s.rhythm, beat = 60 / 60 / sub, count = 8 * sub, TOL = 0.09; let run = null;
-    const cells = n => Array.from({ length: n }, (_, k) => `<i data-k="${k}"><b>${k + 1}</b><small></small></i>`).join('');
+    // Для новачка: завжди 8 ударів; восьмі - повільніше (50 на хвилину), допуск залежить від темпу, пройти можна з 6 із 8.
+    const sub = s.rhythm, bpm = sub === 2 ? 50 : 60, q = 60 / bpm, beat = q / sub, count = 8, TOL = Math.min(0.12, beat * 0.16), NEED = 6; let run = null;
+    const lab = k => sub === 2 ? (k % 2 ? 'і' : String(k / 2 + 1)) : String(k + 1);
+    const cells = n => Array.from({ length: n }, (_, k) => `<i data-k="${k}"><b>${lab(k)}</b><small></small></i>`).join('');
     el.innerHTML = `<p class="say">${s.text}</p>${micNote()}<div class="card rh" style="text-align:center">
-<ol class="rhHow"><li><b>Натисни «Старт»</b>.</li><li><b>Слухай</b> 4 клацання, поки не грай.</li><li><b>Грай</b>: один удар разом із кожним клацанням, ${count} разів. Клітинка, що світиться, показує, де ти.</li></ol>
+<ol class="rhHow"><li><b>Натисни «Старт»</b>.</li><li><b>Слухай</b> 4 клацання, поки не грай.</li><li><b>Грай</b>: один удар разом із кожним клацанням, ${count} разів.${sub === 2 ? ' Клацання йдуть удвічі частіше: рахуй «раз-і-два-і-три-і-чотири-і».' : ' Рахуй «раз-два-три-чотири».'} Клітинка, що світиться, показує, де ти.</li></ol>
 <p class="eyebrow" style="margin:10px 0 4px">Слухай</p><div class="beats cnt" id="cnt">${[1, 2, 3, 4].map(n => `<i>${n}</i>`).join('')}</div>
-<p class="eyebrow" style="margin:6px 0 4px">Грай · темп 60</p><div class="beats rhB" id="bt">${cells(count)}</div>
+<p class="eyebrow" style="margin:6px 0 4px">Грай · темп ${bpm}</p><div class="beats rhB" id="bt">${cells(count)}</div>
 <p class="mut" id="ph">Зелене - вчасно, жовте - рано чи пізно, червоне - удару не було.</p></div>${fbHtml}
 <div class="row"><button id="go" class="main big">Старт</button><span class="grow"></span>${selfBtn(o.pass).html}</div>${hpNote}`;
     selfBtn(o.pass).bind();
@@ -153,10 +155,10 @@ ${s.check ? `<div><h3 style="margin-top:0">Перевір себе</h3><p class=
     $('go').onclick = () => {
       if (!E.on) return say('Спершу увімкни слух угорі: без нього я не почую удари.', 'bad');
       stop(); for (let k = 0; k < count; k++) mark(k, '', '');
-      const ac = E.audio, t0 = ac.currentTime + 0.3, hits = [], start = t0 + 4, L = lat(); $('go').disabled = true; say('', 'mut');
+      const ac = E.audio, t0 = ac.currentTime + 0.3, hits = [], start = t0 + 4 * q, L = lat(); $('go').disabled = true; say('', 'mut');
       run = { t: [] };
       const at = (t, f) => run.t.push(setTimeout(f, Math.max(0, (t - ac.currentTime + L) * 1000))); // мітка світиться разом із клацанням у навушниках
-      for (let k = 0; k < 4; k++) { E.click(t0 + k, k === 0); at(t0 + k, () => { $('ph').textContent = 'Слухай: ' + (k + 1) + (k === 3 ? ' … далі грай!' : ''); lit('cnt', k); }); }
+      for (let k = 0; k < 4; k++) { E.click(t0 + k * q, k === 0); at(t0 + k * q, () => { $('ph').textContent = 'Слухай: ' + (k + 1) + (k === 3 ? ' … далі грай!' : ''); lit('cnt', k); }); }
       for (let k = 0; k < count; k++) { const t = start + k * beat; E.click(t, k % (4 * sub) === 0); at(t, () => { if (!$('ph')) return; lit('cnt', -1); $('ph').textContent = 'Грай! ' + (k + 1) + ' з ' + count; lit('bt', k); }); }
       // Удари до першого «Грай» (під час «Слухай») не рахуємо.
       E.listen({ onHit: t => { const h = t - L; if (h > start - beat / 2 && h < start + count * beat) { hits.push(h); const i = Math.round((h - start) / beat); mark(i, 'hit', '•'); } } });
@@ -166,15 +168,13 @@ ${s.check ? `<div><h3 style="margin-top:0">Перевір себе</h3><p class=
         const best = {}; hits.forEach(h => { const i = Math.round((h - start) / beat), d = h - start - i * beat; if (i >= 0 && i < count && (best[i] === undefined || Math.abs(d) < Math.abs(best[i]))) best[i] = d; });
         const v = Object.values(best), med = v.length ? [...v].sort((a, b) => a - b)[v.length >> 1] : 0, late = [], early = [], miss = [];
         for (let k = 0; k < count; k++) { if (best[k] === undefined) { mark(k, 'miss', '—'); miss.push(k + 1); continue; } const d = best[k] - med; if (Math.abs(d) <= TOL) mark(k, 'ok', '✓'); else if (d < 0) { mark(k, 'off', 'рано'); early.push(k + 1); } else { mark(k, 'off', 'пізно'); late.push(k + 1); } }
-        const extra = hits.length - v.length;
-        const tips = [];
-        if (miss.length) tips.push(`Не почув ${miss.length === 1 ? 'удару' : 'ударів'} ${miss.join(', ')}.`);
-        if (early.length) tips.push(`Рано: ${early.join(', ')} (поспішаєш).`);
-        if (late.length) tips.push(`Пізно: ${late.join(', ')}.`);
-        if (extra > 1) tips.push('Чую зайві удари: бий лише раз на кожне клацання, а не швидко підряд.');
-        const ok = count - miss.length - early.length - late.length, need = Math.ceil(count * 0.85), r = { ok: ok >= need };
-        say(r.ok ? `Рівно! ${ok} з ${count} ударів вчасно.${tips.length ? ' ' + tips.join(' ') : ''}` : `${ok} з ${count} ударів вчасно, треба хоча б ${need}. ${tips.join(' ')} Порада: рахуй уголос «раз-два-три-чотири» і бий на кожне слово.`, r.ok ? 'ok' : 'bad');
-        $('ph').textContent = r.ok ? 'Вийшло!' : 'Натисни «Старт» і спробуй ще раз.';
+        const extra = hits.length - v.length, ok = count - miss.length - early.length - late.length, r = { ok: ok >= NEED }, tips = [];
+        if (early.length >= 2 && early.length >= late.length) tips.push('Здебільшого поспішаєш: дочекайся клацання.');
+        else if (late.length >= 2) tips.push('Здебільшого запізнюєшся: бий разом із клацанням, а не після нього.');
+        if (miss.length >= 2) tips.push('Деяких ударів я не почув: бий трохи сильніше.');
+        if (extra > 1) tips.push('Були зайві удари: один удар на одне клацання.');
+        say(r.ok ? `Рівно! Вчасно ${ok} з ${count}.` : `Вчасно ${ok} з ${count}, треба ${NEED}. ${tips.slice(0, 2).join(' ')} Не страшно: натисни «Старт» ще раз, це вправа на кілька спроб.`, r.ok ? 'ok' : 'bad');
+        $('ph').textContent = r.ok ? 'Вийшло!' : 'Ще раз - і буде краще.';
         if (r.ok) o.pass('ok');
       });
     };

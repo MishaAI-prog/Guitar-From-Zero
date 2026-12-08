@@ -60,13 +60,19 @@
     }
     const hd = document.querySelector('header.ear');
     if (hd && !hd.querySelector('.garland')) { const g = document.createElement('div'); g.className = 'garland top'; g.setAttribute('aria-hidden', 'true'); g.innerHTML = lights(Math.max(12, Math.round(innerWidth / 70))); hd.prepend(g); }
+    // Ялинкові кульки звисають з верхньої гірлянди (лише прикраса, нічого не закривають і не клікаються).
+    if (hd && !hd.querySelector('.baubles')) {
+      const C = ['#d64541', '#e9b949', '#2f9e5b', '#4a90d9', '#d64541'], L = [14, 28, 20, 34, 24];
+      const w = document.createElement('div'); w.className = 'baubles'; w.setAttribute('aria-hidden', 'true');
+      w.innerHTML = C.map((c, i) => `<i style="--c:${c};--l:${L[i]}px;animation-delay:${-i * 0.9}s"></i>`).join(''); hd.append(w);
+    }
     const br = document.querySelector('.brand');
     if (br && !br.querySelector('.nyhat')) br.insertAdjacentHTML('afterbegin', '<svg class="nyhat" viewBox="0 0 30 22" aria-hidden="true"><path d="M3 18C6 8 14 2 22 4c3 1 4 4 3 7l-2-2c-4-1-9 3-12 9Z" fill="#d64541"/><rect x="1" y="16" width="16" height="5" rx="2.5" fill="#f3f1ec"/><circle cx="25" cy="12" r="3" fill="#f3f1ec"/></svg>');
   }
   function off() {
     document.body.classList.remove('ny');
     cancelAnimationFrame(raf); raf = 0; layers.forEach(L => L.el.remove()); layers = []; cv = null; removeEventListener('resize', resize);
-    document.querySelectorAll('.garland, .nyhat, .drift').forEach(x => x.remove());
+    document.querySelectorAll('.garland, .nyhat, .baubles').forEach(x => x.remove());
   }
   function label() { const b = $('nyB'); if (b) b.lastElementChild.textContent = st.ny === false ? 'Новорічний настрій' : 'Вимкнути сніг'; }
 
