@@ -327,3 +327,7 @@ body.ny{background:radial-gradient(1100px 520px at 75% -8%,#d9e6f5 0%,transparen
 .beats.rhB i b{font-size:18px;line-height:1}.beats.rhB i small{font-size:11px;font-weight:600;line-height:1.2;min-height:1.2em}
 .beats.rhB i.ok{background:var(--ok);color:#0d1a10}.beats.rhB i.off{background:#e9b949;color:#1a1206}.beats.rhB i.miss{background:var(--bad);color:#fff}
 .beats.rhB i.hit:not(.ok):not(.off){outline:2px solid var(--amb)}
+/* значки на картинках уроків: суцільний фон і тінь, щоб їх було видно на будь-якому малюнку */
+.les .st .tag{background:#16181b;color:#f3f1ec;box-shadow:0 2px 8px #0008;border:1px solid #ffffff22}
+.les .st .tag.ok{background:#1f8a4c;color:#fff;border-color:#ffffff33}
+.les .st .tag.warn{background:#e9b949;color:#1a1206;border-color:#0000}
