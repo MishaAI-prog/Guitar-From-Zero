@@ -60,7 +60,6 @@
     }
     const hd = document.querySelector('header.ear');
     if (hd && !hd.querySelector('.garland')) { const g = document.createElement('div'); g.className = 'garland top'; g.setAttribute('aria-hidden', 'true'); g.innerHTML = lights(Math.max(12, Math.round(innerWidth / 70))); hd.prepend(g); }
-    if (!document.querySelector('.drift')) { const d = document.createElement('div'); d.className = 'drift'; d.setAttribute('aria-hidden', 'true'); document.body.append(d); }
     const br = document.querySelector('.brand');
     if (br && !br.querySelector('.nyhat')) br.insertAdjacentHTML('afterbegin', '<svg class="nyhat" viewBox="0 0 30 22" aria-hidden="true"><path d="M3 18C6 8 14 2 22 4c3 1 4 4 3 7l-2-2c-4-1-9 3-12 9Z" fill="#d64541"/><rect x="1" y="16" width="16" height="5" rx="2.5" fill="#f3f1ec"/><circle cx="25" cy="12" r="3" fill="#f3f1ec"/></svg>');
   }
