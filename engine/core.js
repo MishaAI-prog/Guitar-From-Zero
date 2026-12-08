@@ -239,7 +239,7 @@
   }
 
   // Рівність ударів. Постійна затримка звуку прибирається медіаною.
-  function rhythmReport(hits, start, beat, count) {
+  function rhythmReport(hits, start, beat, count, tol = 60) {
     const used = {};
     hits.forEach(h => {
       const i = Math.round((h - start) / beat), o = h - start - i * beat;
@@ -250,7 +250,7 @@
     const med = [...v].sort((a, b) => a - b)[v.length >> 1];
     const err = Math.round(1000 * v.reduce((a, x) => a + Math.abs(x - med), 0) / v.length);
     if (v.length < count * 0.85) return { ok: false, text: `Пропущено ${count - v.length} ударів із ${count}.` };
-    return err <= 60 ? { ok: true, text: `Рівно! Середнє відхилення ${err} мс.` }
+    return err <= tol ? { ok: true, text: `Рівно! Середнє відхилення ${err} мс.` }
       : { ok: false, text: `Нерівно: удари «гуляють» у середньому на ${err} мс. Зменш темп і рахуй уголос: раз-два-три-чотири.` };
   }
 

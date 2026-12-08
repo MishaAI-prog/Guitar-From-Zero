@@ -134,27 +134,51 @@ ${s.check ? `<div><h3 style="margin-top:0">Перевір себе</h3><p class=
 
   // ---------- рівний ритм ----------
   const hpNote = '<p class="unsure">Метроном має звучати в навушниках. Якщо слухаєш через мікрофон ноутбука, надягни навушники, інакше я почую метроном замість гітари.</p>';
+  // Спершу 4 клацання «слухай», потім удар на кожне клацання. Після кожного удару в його клітинці видно: вчасно, рано чи пізно.
+  // Стала затримка (навушники, Bluetooth) не заважає: рахуємо, наскільки удари рівні між собою, а не відносно клацання.
   function rhythm(el, s, o) {
-    const sub = s.rhythm, beat = 60 / 60 / sub, count = 8 * sub; let run = null;
-    el.innerHTML = `<p class="say">${s.text}</p>${micNote()}<div class="card" style="text-align:center"><p class="eyebrow">Темп 60 ударів за хвилину</p><div class="beats" id="bt">${[1, 2, 3, 4].map(n => `<i>${n}</i>`).join('')}</div><p class="mut" id="ph">Натисни «Старт». Спершу 4 клацання на рахунок, потім грай.</p></div>${fbHtml}
+    const sub = s.rhythm, beat = 60 / 60 / sub, count = 8 * sub, TOL = 0.09; let run = null;
+    const cells = n => Array.from({ length: n }, (_, k) => `<i data-k="${k}"><b>${k + 1}</b><small></small></i>`).join('');
+    el.innerHTML = `<p class="say">${s.text}</p>${micNote()}<div class="card rh" style="text-align:center">
+<ol class="rhHow"><li><b>Натисни «Старт»</b>.</li><li><b>Слухай</b> 4 клацання, поки не грай.</li><li><b>Грай</b>: один удар разом із кожним клацанням, ${count} разів. Клітинка, що світиться, показує, де ти.</li></ol>
+<p class="eyebrow" style="margin:10px 0 4px">Слухай</p><div class="beats cnt" id="cnt">${[1, 2, 3, 4].map(n => `<i>${n}</i>`).join('')}</div>
+<p class="eyebrow" style="margin:6px 0 4px">Грай · темп 60</p><div class="beats rhB" id="bt">${cells(count)}</div>
+<p class="mut" id="ph">Зелене - вчасно, жовте - рано чи пізно, червоне - удару не було.</p></div>${fbHtml}
 <div class="row"><button id="go" class="main big">Старт</button><span class="grow"></span>${selfBtn(o.pass).html}</div>${hpNote}`;
     selfBtn(o.pass).bind();
+    const lat = () => (st.lat || 0) / 1000;
     const stop = () => { if (run) { run.t.forEach(clearTimeout); run = null; } E.listen(null); $('go').disabled = false; };
+    const lit = (id, k) => el.querySelectorAll(`#${id} i`).forEach((x, j) => x.classList.toggle('on', j === k));
+    const mark = (k, cls, txt) => { const c = el.querySelector(`#bt i[data-k="${k}"]`); if (!c) return; c.classList.remove('ok', 'off', 'miss'); if (cls) c.classList.add(cls); c.querySelector('small').textContent = txt || ''; };
     $('go').onclick = () => {
-      if (!E.on) return say('Спершу увімкни слух: без нього я не почую удари.', 'bad');
-      stop(); const ac = E.audio, t0 = ac.currentTime + 0.3, hits = [], start = t0 + 4 * (60 / 60); $('go').disabled = true;
+      if (!E.on) return say('Спершу увімкни слух угорі: без нього я не почую удари.', 'bad');
+      stop(); for (let k = 0; k < count; k++) mark(k, '', '');
+      const ac = E.audio, t0 = ac.currentTime + 0.3, hits = [], start = t0 + 4, L = lat(); $('go').disabled = true; say('', 'mut');
       run = { t: [] };
-      for (let k = 0; k < 4; k++) { E.click(t0 + k, k === 0); run.t.push(setTimeout(() => { $('ph').textContent = 'Рахуй: ' + (k + 1); light(k); }, (0.3 + k) * 1000)); }
-      for (let k = 0; k < count; k++) { const t = start + k * beat; E.click(t, k % (4 * sub) === 0); run.t.push(setTimeout(() => { if ($('ph')) { $('ph').textContent = 'Грай!'; light(Math.floor(k / sub) % 4); } }, (t - ac.currentTime) * 1000)); }
-      E.listen({ onHit: t => { if (t > start - beat / 2) hits.push(t); } });
-      run.t.push(setTimeout(() => {
-        const r = C.rhythmReport(hits, start, beat, count); stop(); light(-1);
-        say(r.text, r.ok ? 'ok' : 'bad'); $('ph').textContent = r.ok ? 'Вийшло!' : 'Натисни «Старт» ще раз.';
+      const at = (t, f) => run.t.push(setTimeout(f, Math.max(0, (t - ac.currentTime + L) * 1000))); // мітка світиться разом із клацанням у навушниках
+      for (let k = 0; k < 4; k++) { E.click(t0 + k, k === 0); at(t0 + k, () => { $('ph').textContent = 'Слухай: ' + (k + 1) + (k === 3 ? ' … далі грай!' : ''); lit('cnt', k); }); }
+      for (let k = 0; k < count; k++) { const t = start + k * beat; E.click(t, k % (4 * sub) === 0); at(t, () => { if (!$('ph')) return; lit('cnt', -1); $('ph').textContent = 'Грай! ' + (k + 1) + ' з ' + count; lit('bt', k); }); }
+      // Удари до першого «Грай» (під час «Слухай») не рахуємо.
+      E.listen({ onHit: t => { const h = t - L; if (h > start - beat / 2 && h < start + count * beat) { hits.push(h); const i = Math.round((h - start) / beat); mark(i, 'hit', '•'); } } });
+      at(start + count * beat + 0.5, () => {
+        stop(); lit('bt', -1);
+        // по клітинках: найближчий удар до кожного клацання, відносно середнього зсуву (затримку не рахуємо)
+        const best = {}; hits.forEach(h => { const i = Math.round((h - start) / beat), d = h - start - i * beat; if (i >= 0 && i < count && (best[i] === undefined || Math.abs(d) < Math.abs(best[i]))) best[i] = d; });
+        const v = Object.values(best), med = v.length ? [...v].sort((a, b) => a - b)[v.length >> 1] : 0, late = [], early = [], miss = [];
+        for (let k = 0; k < count; k++) { if (best[k] === undefined) { mark(k, 'miss', '—'); miss.push(k + 1); continue; } const d = best[k] - med; if (Math.abs(d) <= TOL) mark(k, 'ok', '✓'); else if (d < 0) { mark(k, 'off', 'рано'); early.push(k + 1); } else { mark(k, 'off', 'пізно'); late.push(k + 1); } }
+        const extra = hits.length - v.length;
+        const tips = [];
+        if (miss.length) tips.push(`Не почув ${miss.length === 1 ? 'удару' : 'ударів'} ${miss.join(', ')}.`);
+        if (early.length) tips.push(`Рано: ${early.join(', ')} (поспішаєш).`);
+        if (late.length) tips.push(`Пізно: ${late.join(', ')}.`);
+        if (extra > 1) tips.push('Чую зайві удари: бий лише раз на кожне клацання, а не швидко підряд.');
+        const ok = count - miss.length - early.length - late.length, need = Math.ceil(count * 0.85), r = { ok: ok >= need };
+        say(r.ok ? `Рівно! ${ok} з ${count} ударів вчасно.${tips.length ? ' ' + tips.join(' ') : ''}` : `${ok} з ${count} ударів вчасно, треба хоча б ${need}. ${tips.join(' ')} Порада: рахуй уголос «раз-два-три-чотири» і бий на кожне слово.`, r.ok ? 'ok' : 'bad');
+        $('ph').textContent = r.ok ? 'Вийшло!' : 'Натисни «Старт» і спробуй ще раз.';
         if (r.ok) o.pass('ok');
-      }, (start + count * beat + 0.6 - ac.currentTime) * 1000));
+      });
     };
-    const light = k => el.querySelectorAll('#bt i').forEach((x, j) => x.classList.toggle('on', j === k));
-    say(E.on ? 'Натисни «Старт».' : 'Щоб я перевірив, увімкни слух.', 'mut');
+    say(E.on ? 'Натисни «Старт».' : 'Щоб я перевірив, увімкни слух угорі.', 'mut');
     o.gate(false, 'Зіграй рівно, і кнопка «Далі» відкриється');
     return stop;
   }
