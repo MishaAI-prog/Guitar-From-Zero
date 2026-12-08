@@ -17,33 +17,64 @@
   // ---------- чути гітару через комп'ютер (наприклад, у Bluetooth-навушниках) ----------
   // Звук гітари йде лише з програми у вибраний вихід. Нічого в Windows чи на коробочці не змінюємо.
   // Обмежувач не дає звуку стати різко гучним (вуха в навушниках). Bluetooth завжди трохи запізнюється.
-  let mon = null, monOn = false, amp = null;
-  // Звук підсилювача (лише в навушниках через програму): чистий, теплий, перегруз; за бажанням луна.
-  // Луна - штучна (згенерований шум, що згасає), нічого не завантажуємо.
-  const AMP = { clean: [1, 0, 9000], warm: [3, 1.5, 5500], drive: [14, 6, 4200] }; // [підсилення перед, сила викривлення, верхні частоти]
+  let mon = null, monOn = false, amp = null, gateT = 0;
+  // Звук підсилювача (лише в навушниках через програму). Усе робить сама програма, нічого не завантажуємо.
+  // Ланцюжок: глушник шуму -> підсилювач (викривлення) -> середина, бас, верх -> хорус, ехо, луна -> обмежувач гучності.
+  // [підсилення перед, сила викривлення, верхні частоти, середина дБ, зріз басу перед викривленням Гц]
+  const AMP = { clean: [1, 0, 9000, 0, 45], warm: [3, 1.5, 5500, 0, 45], drive: [14, 6, 4200, 0, 70], metal: [40, 14, 3800, -7, 110] };
   function curve(k) { const n = 2048, c = new Float32Array(n); for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; c[i] = k ? Math.tanh(k * x) / Math.tanh(k) : x; } return c; }
+  const curves = {};
   function applyAmp() {
     if (!amp) return;
-    const [pre, k, lp] = AMP[st.amp] || AMP.clean;
-    amp.pre.gain.value = pre; amp.sh.curve = curve(k); amp.lp.frequency.value = lp;
-    amp.post.gain.value = 1 / Math.sqrt(pre); amp.wet.gain.value = st.rev ? 0.35 : 0;
+    const [pre, k, lp, mid, hp] = AMP[st.amp] || AMP.clean, t = ac.currentTime, set = (p, v) => p.setTargetAtTime(v, t, 0.03);
+    set(amp.pre.gain, pre); amp.sh.curve = curves[k] || (curves[k] = curve(k)); set(amp.lp.frequency, lp); set(amp.hp.frequency, hp);
+    set(amp.mid.gain, mid); set(amp.bass.gain, st.bass || 0); set(amp.treb.gain, st.treb || 0);
+    set(amp.post.gain, 1 / Math.sqrt(pre)); set(amp.wet.gain, st.rev ? 0.35 : 0);
+    set(amp.echo.gain, st.echo ? 0.32 : 0); set(amp.cho.gain, st.chorus ? 0.55 : 0);
+  }
+  // Глушник шуму: коли не граєш, перегруз не шипить. Слухає сигнал до підсилювача.
+  function gateLoop() {
+    clearInterval(gateT);
+    const buf = new Float32Array(1024);
+    gateT = setInterval(() => {
+      if (!amp || !monOn) return;
+      const loud = st.amp === 'drive' || st.amp === 'metal';
+      if (!loud || st.ngate === false) { if (amp.gate.gain.value < 0.99) amp.gate.gain.setTargetAtTime(1, ac.currentTime, 0.01); return; }
+      amp.gateAn.getFloatTimeDomainData(buf); let e = 0; for (let i = 0; i < buf.length; i++) e += buf[i] * buf[i];
+      const rms = Math.sqrt(e / buf.length), thr = Math.max(0.003, (st.gate || 0.004) * 1.3);
+      if (rms > thr) amp.gate.gain.setTargetAtTime(1, ac.currentTime, 0.003); else amp.gate.gain.setTargetAtTime(0, ac.currentTime, 0.06);
+    }, 20);
   }
   function monChain() {
     if (mon) return mon;
-    const hp = ac.createBiquadFilter(), lim = ac.createDynamicsCompressor();
-    hp.type = 'highpass'; hp.frequency.value = 45; // гул мережі не пускаємо у вуха
+    const F = type => { const f = ac.createBiquadFilter(); f.type = type; return f; }, G = v => { const g = ac.createGain(); g.gain.value = v; return g; };
+    const hp = F('highpass'), lim = ac.createDynamicsCompressor();
+    hp.frequency.value = 45; // гул мережі не пускаємо у вуха
     lim.threshold.value = -10; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.15;
-    const pre = ac.createGain(), sh = ac.createWaveShaper(), lp = ac.createBiquadFilter(), post = ac.createGain(), wet = ac.createGain(), cv = ac.createConvolver();
-    sh.oversample = '4x'; lp.type = 'lowpass';
-    const R = ac.sampleRate, len = Math.round(R * 1.6), ir = ac.createBuffer(2, len, R);
+    const gate = G(1), gateAn = ac.createAnalyser(), pre = G(1), sh = ac.createWaveShaper(), lp = F('lowpass'), mid = F('peaking'), bass = F('lowshelf'), treb = F('highshelf'), post = G(1);
+    gateAn.fftSize = 1024; mid.frequency.value = 750; mid.Q.value = 0.8; bass.frequency.value = 200; treb.frequency.value = 3000;
+    sh.oversample = '4x';
+    // луна: згенерований шум, що згасає
+    const wet = G(0), cv = ac.createConvolver(), R = ac.sampleRate, len = Math.round(R * 1.6), ir = ac.createBuffer(2, len, R);
     for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
     cv.buffer = ir;
-    mon = ac.createGain(); mon.gain.value = st.monVol;
-    mon.connect(hp); hp.connect(pre); pre.connect(sh); sh.connect(lp); lp.connect(post); post.connect(lim); post.connect(cv); cv.connect(wet); wet.connect(lim); lim.connect(ac.destination);
-    amp = { pre, sh, lp, post, wet }; applyAmp();
+    // ехо: повтор через 0,36 с, кожен тихіший і глухіший
+    const echo = G(0), dl = ac.createDelay(2), fb = G(0.38), dlf = F('lowpass'); dl.delayTime.value = 0.36; dlf.frequency.value = 2800;
+    // хорус: коротка затримка, яку повільно «гойдає» генератор, звук ніби пливе
+    const cho = G(0), cd = ac.createDelay(0.05), lfo = ac.createOscillator(), depth = G(0.0025); cd.delayTime.value = 0.014; lfo.frequency.value = 0.9;
+    lfo.connect(depth); depth.connect(cd.delayTime); lfo.start();
+    mon = G(st.monVol);
+    mon.connect(hp); hp.connect(gateAn); hp.connect(gate); gate.connect(pre); pre.connect(sh); sh.connect(lp); lp.connect(mid); mid.connect(bass); bass.connect(treb); treb.connect(post);
+    post.connect(lim);
+    post.connect(cv); cv.connect(wet); wet.connect(lim);
+    post.connect(echo); echo.connect(dl); dl.connect(dlf); dlf.connect(fb); fb.connect(dl); dlf.connect(lim);
+    post.connect(cho); cho.connect(cd); cd.connect(lim);
+    lim.connect(ac.destination);
+    amp = { hp, gate, gateAn, pre, sh, lp, mid, bass, treb, post, wet, echo, cho }; applyAmp(); gateLoop();
     return mon;
   }
-  const setAmp = (a, rev) => { st.amp = a; st.rev = !!rev; St.save(); applyAmp(); };
+  // Змінити звук: setAmp({ amp: 'drive', rev: true, echo: false, chorus: false, bass: 0, treb: 0, ngate: true })
+  const setAmp = o => { Object.assign(st, o); St.save(); applyAmp(); document.dispatchEvent(new Event('sound')); };
   function applyMon() {
     if (!mono) { monOn = false; return; }
     const want = !!st.mon;
@@ -51,7 +82,7 @@
     if (want) mono.connect(monChain()); else { try { mono.disconnect(mon); } catch (e) {} }
     monOn = want;
   }
-  const setMon = on => { st.mon = !!on; St.save(); ctx(); applyMon(); };
+  const setMon = on => { st.mon = !!on; St.save(); ctx(); applyMon(); document.dispatchEvent(new Event('sound')); };
   const setMonVol = v => { st.monVol = v; St.save(); if (mon) mon.gain.value = v; };
   // Скільки запізнюється звук від входу до навушників (мс), якщо браузер це знає.
   const delayMs = () => { if (!ac) return null; const o = ac.outputLatency || 0, b = ac.baseLatency || 0; return o || b ? Math.round((o + b) * 1000) : null; };

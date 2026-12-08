@@ -152,8 +152,8 @@ ${n ? `<p>Наступного разу: <b>${esc(n.t)}</b></p>` : ''}<p class="
       if (clean) { clean(); clean = null; }
       stopAuto(); E.onAnyHit = null;
       E.listen(null); E.quiet();
-      const s = l.steps[i], k = key(l, i), had = st.pass[k];
-      el.innerHTML = `<div class="lhead"><div class="grow"><p class="eyebrow">${esc(l.stage)}${l.by ? ' · ' + esc(l.by) : ''}</p><h2>${esc(l.t)}</h2><p class="mut">${esc(l.goal || '')}</p></div>
+      const s = l.steps[i], k = key(l, i), had = st.pass[k]; window.curLesson = l;
+      el.innerHTML = `<div class="lhead"><div class="grow"><p class="eyebrow">${esc(l.stage)}${l.by ? ' · ' + esc(l.by) : ''}</p><h2>${esc(l.t)}</h2><p class="mut">${esc(l.goal || '')}</p>${window.Sound ? Sound.tipLine(l) : ''}</div>
 ${opt.session ? '' : '<button id="toCourse" class="ghost">← Усі уроки</button>'}</div>
 <div class="steps">${l.steps.map((_, j) => { const p = st.pass[key(l, j)]; return `<i class="${j === i ? 'c' : p === 'self' ? 'u' : p ? 'd' : ''}" title="Крок ${j + 1}"></i>`; }).join('')}</div>
 <div class="card" id="stp"></div>

@@ -13,7 +13,7 @@
     notes: {},    // 'струна-лад' -> [вийшло, ні]
     ear: null,    // перевірка слуху: { day, ok }
     level: null,  // остання перевірка гучності: { day, ok }
-    gate: 0.004, boost: 'a', autoG: 1, vol: 0.9, theme: 'dark', dev: '', seen: false, skipSong: {}, tuneAuto: true, out: '', legendSeen: false, autoNext: true, gameEndless: false, mon: false, monVol: 1, newsSeen: '', t: 0, amp: 'clean', rev: false, lat: 0, oneMin: {}, guessLv: 'open', warmBpm: 60, myName: '', ny: true, cues: true, hint: true, bigHud: false, goalMin: 20, goalDays: 5
+    gate: 0.004, boost: 'a', autoG: 1, vol: 0.9, theme: 'dark', dev: '', seen: false, skipSong: {}, tuneAuto: true, out: '', legendSeen: false, autoNext: true, gameEndless: false, mon: false, monVol: 1, newsSeen: '', t: 0, amp: 'clean', rev: false, lat: 0, oneMin: {}, guessLv: 'open', warmBpm: 60, myName: '', ny: true, cues: true, hint: true, bigHud: false, goalMin: 20, goalDays: 5, echo: false, chorus: false, bass: 0, treb: 0, ngate: true
   });
   let st = blank();
   // Прогрес лежить у двох місцях: у пам'яті вікна (localStorage) і у файлі progress.json, який веде Guitar.exe
@@ -28,7 +28,8 @@
   // Зі старої версії беремо лише вивчений звук струн: він стосується гітари, а не уроків.
   try { if (!Object.keys(st.str).length) { const o = JSON.parse(localStorage.getItem('guitar-stats') || '{}'); if (o.str && typeof o.str === 'object') st.str = o.str; } } catch (e) {}
   if (!['a', '1', '4', '12', '35'].includes(st.boost)) st.boost = 'a';
-  if (!['clean', 'warm', 'drive'].includes(st.amp)) st.amp = 'clean';
+  if (!['clean', 'warm', 'drive', 'metal'].includes(st.amp)) st.amp = 'clean';
+  for (const k of ['bass', 'treb']) if (!(Math.abs(+st[k]) <= 10)) st[k] = 0;
   if (!(st.lat >= 0 && st.lat <= 600)) st.lat = 0;
   if (!(st.warmBpm >= 40 && st.warmBpm <= 200)) st.warmBpm = 60;
   for (const [k, v, hi] of [['gate', 0.004, 0.03], ['vol', 0.9, 1.5], ['autoG', 1, 40], ['monVol', 1, 8], ['goalMin', 20, 120], ['goalDays', 5, 7]]) if (!(st[k] > 0 && st[k] <= hi)) st[k] = v;
