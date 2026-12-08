@@ -138,16 +138,21 @@ ${s.check ? `<div><h3 style="margin-top:0">Перевір себе</h3><p class=
   // Стала затримка (навушники, Bluetooth) не заважає: рахуємо, наскільки удари рівні між собою, а не відносно клацання.
   function rhythm(el, s, o) {
     // Для новачка: завжди 8 ударів; восьмі - повільніше (50 на хвилину), допуск залежить від темпу, пройти можна з 6 із 8.
-    const sub = s.rhythm, bpm = sub === 2 ? 50 : 60, q = 60 / bpm, beat = q / sub, count = 8, TOL = Math.min(0.12, beat * 0.16), NEED = 6; let run = null;
+    // Темп вибираєш сам: «Дуже повільно» (за замовчуванням), «Повільно», «Звичайно». Запам'ятовується.
+    const SPEEDS = sub2 => sub2 ? [35, 42, 50] : [40, 50, 60], NAMES = ['Дуже повільно', 'Повільно', 'Звичайно'];
+    const sub = s.rhythm, count = 8, NEED = 6; let run = null, bpm, q, beat, TOL;
+    const setSpeed = () => { bpm = SPEEDS(sub === 2)[st.rhSpeed || 0]; q = 60 / bpm; beat = q / sub; TOL = Math.min(0.12, beat * 0.16); };
+    setSpeed();
     const lab = k => sub === 2 ? (k % 2 ? 'і' : String(k / 2 + 1)) : String(k + 1);
     const cells = n => Array.from({ length: n }, (_, k) => `<i data-k="${k}"><b>${lab(k)}</b><small></small></i>`).join('');
     el.innerHTML = `<p class="say">${s.text}</p>${micNote()}<div class="card rh" style="text-align:center">
 <ol class="rhHow"><li><b>Натисни «Старт»</b>.</li><li><b>Слухай</b> 4 клацання, поки не грай.</li><li><b>Грай</b>: один удар разом із кожним клацанням, ${count} разів.${sub === 2 ? ' Клацання йдуть удвічі частіше: рахуй «раз-і-два-і-три-і-чотири-і».' : ' Рахуй «раз-два-три-чотири».'} Клітинка, що світиться, показує, де ти.</li></ol>
 <p class="eyebrow" style="margin:10px 0 4px">Слухай</p><div class="beats cnt" id="cnt">${[1, 2, 3, 4].map(n => `<i>${n}</i>`).join('')}</div>
-<p class="eyebrow" style="margin:6px 0 4px">Грай · темп ${bpm}</p><div class="beats rhB" id="bt">${cells(count)}</div>
+<p class="eyebrow" style="margin:6px 0 4px">Грай · темп <span id="bpmT">${bpm}</span></p><div class="beats rhB" id="bt">${cells(count)}</div>
 <p class="mut" id="ph">Зелене - вчасно, жовте - рано чи пізно, червоне - удару не було.</p></div>${fbHtml}
-<div class="row"><button id="go" class="main big">Старт</button><span class="grow"></span>${selfBtn(o.pass).html}</div>${hpNote}`;
+<div class="row"><button id="go" class="main big">Старт</button><div class="seg rhSp" role="group" aria-label="Темп">${NAMES.map((n, i) => `<button data-sp="${i}" class="${(st.rhSpeed || 0) === i ? 'on' : ''}">${n}</button>`).join('')}</div><span class="grow"></span>${selfBtn(o.pass).html}</div>${hpNote}`;
     selfBtn(o.pass).bind();
+    el.querySelectorAll('[data-sp]').forEach(b => { b.onclick = () => { if (run) return; st.rhSpeed = +b.dataset.sp; St.save(); setSpeed(); $('bpmT').textContent = bpm; el.querySelectorAll('[data-sp]').forEach(x => x.classList.toggle('on', x === b)); }; });
     const lat = () => (st.lat || 0) / 1000;
     const stop = () => { if (run) { run.t.forEach(clearTimeout); run = null; } E.listen(null); $('go').disabled = false; };
     const lit = (id, k) => el.querySelectorAll(`#${id} i`).forEach((x, j) => x.classList.toggle('on', j === k));

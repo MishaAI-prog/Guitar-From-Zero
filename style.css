@@ -345,3 +345,4 @@ body.ny main .card .card::before,body.ny .sndP::before{display:none}
 @keyframes nyswing{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}
 @media (prefers-reduced-motion:reduce){.baubles i{animation:none}}
 @media(max-width:1100px){.baubles{display:none}}
+.rhSp{display:flex;gap:4px;margin-left:10px}.rhSp button{padding:7px 12px;font-size:14px}.rhSp button.on{background:var(--a);color:var(--on);border-color:var(--a);font-weight:700}
