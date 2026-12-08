@@ -50,7 +50,7 @@ const rep = {}; V.add(rep, 'a', 10); assert.deepStrictEqual(V.due(rep, ['a'], 10
 assert.strictEqual(V.grade(rep, 'a', true, 11), 2); assert.strictEqual(V.grade(rep, 'a', true, 13), 4); assert.strictEqual(V.grade(rep, 'a', false, 17), 1); assert.strictEqual(rep.a.due, 18);
 assert.strictEqual(V.today(new Date(2026, 2, 30)) - V.today(new Date(2026, 2, 28)), 2); assert.strictEqual(V.limit(4), 2); assert.strictEqual(V.limit(20), 6);
 for (const q of BD.SEQ) for (const c of q) assert(BD.ROOT[c]);
-for (const c in BD.ROOT) assert.strictEqual(C.nameOf(BD.ROOT[c]), c.replace('m', ''));
+for (const c in BD.ROOT) assert.strictEqual(C.nameOf(BD.ROOT[c]), c.replace(/m|5/, ''));
 assert.strictEqual(BD.at(8, ['Em', 'Am'], 'rock').chord, 'Em'); assert.strictEqual(BD.at(16, ['Em', 'Am'], 'rock').chord, 'Am'); assert.strictEqual(BD.at(6, ['Em'], 'rock').count, 4);
 assert.strictEqual(WV.encode([new Float32Array(10)], 48000).byteLength, 64); assert.strictEqual(WV.TOTAL, 38);
 console.log('OK: повторення, гурт, запис');

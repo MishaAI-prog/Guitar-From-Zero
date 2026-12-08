@@ -141,15 +141,26 @@
   function sound(midis) { const p = new Array(12).fill(0); midis.forEach(m => { const f = C.freqOf(m); for (let h = 1; h < 9 && f * h < 700; h++) p[((Math.round(C.midiOf(f * h)) % 12) + 12) % 12] += 1 / h; }); return unit(p.map(Math.sqrt)); }
   const keys = fr => fr.map((f, i) => f < 0 ? -1 : C.midiAt(6 - i, f)).filter(m => m >= 0);
   let forms = null, triads = null;
+  const CHF = () => (typeof module !== 'undefined' ? require('../js/course.js') : root.Course).CH;
   function prepare() {
-    const CH = (typeof module !== 'undefined' ? require('../js/course.js') : root.Course).CH; forms = {};
+    const CH = CHF(); forms = {};
     for (const n in CH) forms[n] = { v: sound(keys(CH[n])), pcs: [...new Set(keys(CH[n]).map(m => m % 12))], lifted: CH[n].map((f, i) => f > 0 ? { s: 6 - i, v: sound(keys(CH[n].map((x, k) => k === i ? 0 : x))) } : null).filter(Boolean) };
     triads = CHORDS.map(c => ({ name: c.name, v: sound([36 + c.r, 43 + c.r, 48 + c.r, 48 + c.r + (c.min ? 3 : 4), 55 + c.r]) }));
   }
   function judgeChord(raw, name) {
     if (!forms) prepare();
     const t = forms[name], v = unit(raw), top = Math.max(...v), miss = t.pcs.filter(p => v[p] < top * 0.12);
-    const s = dot(v, t.v), other = Object.keys(forms).reduce((a, n) => dot(v, forms[n].v) > dot(v, forms[a].v) ? n : a, name);
+    // Пауер-акорд (E5): лише основна нота й квінта. Терції бути не повинно, зайвих нот теж.
+    if (/5$/.test(name)) {
+      if (miss.length) return { ok: false, text: `Не чую ноти ${miss.map(p => C.fullName(p)).join(', ')}. Якась струна глуха: перевір її окремо.` };
+      const r = keys(CHF()[name])[0] % 12, th = [(r + 3) % 12, (r + 4) % 12].filter(p => v[p] >= top * THIRD);
+      if (th.length) return { ok: false, text: `Чую ноту ${th.map(p => C.fullName(p)).join(', ')}: це повний акорд, а треба ${name}. Грай лише 2-3 потрібні струни.` };
+      const mx = Math.max(...t.v), extra = v.map((x, p) => p).filter(p => v[p] > top * 0.2 && t.v[p] < mx * 0.15 && !t.pcs.some(q => (p - q + 12) % 12 === 1 || (q - p + 12) % 12 === 1)); // сусідній півтон - це «розмазана» низька нота, не зайва
+      if (extra.length) return { ok: false, text: `Чую зайву ноту ${extra.map(p => C.fullName(p)).join(', ')}. Інші струни не зачіпай або приглуши.` };
+      return { ok: true, text: name + ' звучить правильно!' };
+    }
+    const cand = Object.keys(forms).filter(n => !/5$/.test(n));
+    const s = dot(v, t.v), other = cand.reduce((a, n) => dot(v, forms[n].v) > dot(v, forms[a].v) ? n : a, name);
     // Явно інший знайомий акорд: кажемо це, а не «глуха струна».
     if (other !== name && dot(v, forms[other].v) > s + 0.03 && !forms[other].pcs.some(p => v[p] < top * 0.12)) return { ok: false, text: `Схоже на ${other}, а треба ${name}. Перевір пальці.` };
     if (miss.length) return { ok: false, text: `Не чую ноти ${miss.map(p => C.fullName(p)).join(', ')}. Якась струна глуха: перевір її окремо.` };
@@ -158,8 +169,12 @@
     if (tri.name !== name && dot(v, tri.v) > s + 0.07) return { ok: false, text: `Схоже на ${tri.name}, а треба ${name}. Перевір пальці.` };
     const open = t.lifted.reduce((a, x) => dot(v, x.v) > dot(v, a.v) ? x : a);
     if (dot(v, open.v) > s + 0.04) return { ok: false, text: `Схоже, на струні ${open.s} палець не притиснув. Перевір її окремо.` };
+    // Мажор чи мінор проти пауер-акорду тієї ж основи (E проти E5): терція має звучати як окрема нота, а не лише обертон.
+    const pw = Object.keys(forms).find(n => /5$/.test(n) && n !== name && t.pcs.length > forms[n].pcs.length && forms[n].pcs.every(p => t.pcs.includes(p)));
+    if (pw) { const third = t.pcs.filter(p => !forms[pw].pcs.includes(p)); if (Math.max(...third.map(p => v[p])) < top * THIRD) return { ok: false, text: `Схоже на ${pw}, а треба ${name}. Не чую терції ${third.map(p => C.fullName(p)).join(', ')}: перевір ту струну.` }; }
     return { ok: true, text: name + ' звучить правильно!' };
   }
+  const THIRD = 0.3;
 
   // Шаблони акордів з обертонами: у справжньої струни сильні обертони (5-й обертон Ля звучить як До-дієз), тож без них Am схожий на A.
   let tpl = null;

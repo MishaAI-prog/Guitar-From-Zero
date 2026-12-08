@@ -24,7 +24,11 @@
     five: { amp: 'drive', why: 'Роковий бій: перегруз. Хочеш важче - спробуй «Метал».' },
     jingle: { amp: 'clean', rev: true, why: MEL },
     shchedryk: { amp: 'clean', rev: true, why: MEL },
-    nova: { amp: 'clean', rev: true, why: MEL }
+    nova: { amp: 'clean', rev: true, why: MEL },
+    power: { amp: 'drive', why: 'Пауер-акорди з перегрузом звучать чисто й щільно.' },
+    power2: { amp: 'drive', why: 'Пауер-акорди з перегрузом звучать чисто й щільно.' },
+    palmmute: { amp: 'drive', why: 'Глушіння долонею найкраще чути з перегрузом. Хочеш важче - «Метал».' },
+    riffs: { amp: 'drive', why: 'Рифи на пауер-акордах: роковий перегруз.' }
   };
   const tipOf = l => l && TIPS[l.id];
   const fxText = t => [t.rev && 'луна', t.echo && 'ехо', t.chorus && 'хорус'].filter(Boolean).join(', ');
