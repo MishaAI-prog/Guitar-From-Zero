@@ -55,6 +55,7 @@
   if (host) { document.body.classList.add('host'); host.addEventListener('message', e => {
     if (e.data === 'updated') { window.updState = 'updated'; window.updPaint(); asked = false; return U.toast('Вийшло оновлення, його вже завантажено. Натисни «Оновити зараз» у меню зліва (або F5), і я покажу, що нового.', 15000); }
     if (e.data === 'latest' || e.data === 'offline' || e.data === 'dev') { window.updState = e.data; window.updPaint(); if (asked) U.toast(updText[e.data], 6000); asked = false; return; }
+    document.body.classList.toggle('full', e.data === 'full-on');
     $('fullB').lastElementChild.textContent = e.data === 'full-on' ? 'Вийти з повного екрана (F11)' : 'На весь екран (F11)'; }); }
   if (host) { $('updRow').hidden = false; $('updB').onclick = window.updCheck; $('updN').onclick = window.updNow; $('updS').onclick = () => window.updState === 'updated' ? window.updNow() : window.updCheck(); }
   $('fullB').onclick = () => { if (host) host.postMessage('full'); else if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); };
@@ -64,8 +65,11 @@
     if (!host) return;
     const t = $('quitB').lastElementChild;
     if (!quitT) { t.textContent = 'Натисни ще раз, щоб вийти'; $('quitB').classList.add('warn'); quitT = setTimeout(() => { quitT = 0; t.textContent = 'Вийти з програми'; $('quitB').classList.remove('warn'); }, 3000); return; }
-    clearTimeout(quitT); try { window.Store.save(); window.Store.flush(); window.Ear.stop && window.Ear.stop(); } catch (e) {} host.postMessage('quit');
+    clearTimeout(quitT); quit();
   };
+  // Хрестик угорі праворуч (видно лише в повному екрані, де немає рамки вікна): закриває одразу, прогрес зберігається.
+  function quit() { try { window.Store.save(); window.Store.flush(); window.Ear.stop && window.Ear.stop(); } catch (e) {} host.postMessage('quit'); }
+  $('closeX').onclick = () => { if (host) quit(); };
   if (!host) addEventListener('keydown', e => { if (e.key === 'F11') { e.preventDefault(); $('fullB').click(); } });
 
   U.go('today');

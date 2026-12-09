@@ -350,3 +350,7 @@ body.ny main .card .card::before,body.ny .sndP::before{display:none}
 .starsBig{font-size:44px;line-height:1;margin:14px 0 4px}
 .starList{list-style:none;padding:0;margin:8px auto 0;display:inline-flex;flex-direction:column;gap:4px;text-align:left;color:var(--m)}.starList li.ok{color:inherit}
 .les .st .tag.ok{letter-spacing:1px}
+#closeX{display:none;flex:none;width:40px;height:40px;padding:0;margin-left:2px;border-radius:10px;align-items:center;justify-content:center;background:transparent;border:1px solid var(--line)}
+#closeX svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+#closeX:hover{background:var(--bad);border-color:var(--bad);color:#fff}
+body.host.full #closeX{display:inline-flex;margin-right:calc(8px - var(--gut))}
