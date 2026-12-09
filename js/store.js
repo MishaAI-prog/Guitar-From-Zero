@@ -13,7 +13,7 @@
     notes: {},    // 'струна-лад' -> [вийшло, ні]
     ear: null,    // перевірка слуху: { day, ok }
     level: null,  // остання перевірка гучності: { day, ok }
-    gate: 0.004, boost: 'a', autoG: 1, vol: 0.9, theme: 'dark', dev: '', seen: false, skipSong: {}, tuneAuto: true, out: '', legendSeen: false, autoNext: true, gameEndless: false, mon: false, monVol: 1, newsSeen: '', t: 0, amp: 'clean', rev: false, lat: 0, oneMin: {}, guessLv: 'open', warmBpm: 60, myName: '', ny: true, cues: true, hint: true, bigHud: false, goalMin: 20, goalDays: 5, echo: false, chorus: false, bass: 0, treb: 0, ngate: true, rhSpeed: 0
+    gate: 0.004, boost: 'a', autoG: 1, vol: 0.9, theme: 'dark', dev: '', seen: false, skipSong: {}, tuneAuto: true, out: '', legendSeen: false, autoNext: true, gameEndless: false, mon: false, monVol: 1, newsSeen: '', t: 0, amp: 'clean', rev: false, lat: 0, oneMin: {}, guessLv: 'open', warmBpm: 60, myName: '', ny: true, cues: true, hint: true, bigHud: false, goalMin: 20, goalDays: 5, echo: false, chorus: false, bass: 0, treb: 0, ngate: true, rhLvl: {}
   });
   let st = blank();
   // Прогрес лежить у двох місцях: у пам'яті вікна (localStorage) і у файлі progress.json, який веде Guitar.exe
@@ -29,7 +29,7 @@
   try { if (!Object.keys(st.str).length) { const o = JSON.parse(localStorage.getItem('guitar-stats') || '{}'); if (o.str && typeof o.str === 'object') st.str = o.str; } } catch (e) {}
   if (!['a', '1', '4', '12', '35'].includes(st.boost)) st.boost = 'a';
   if (!['clean', 'warm', 'drive', 'metal'].includes(st.amp)) st.amp = 'clean';
-  if (![0, 1, 2].includes(st.rhSpeed)) st.rhSpeed = 0;
+  if (!st.rhLvl || typeof st.rhLvl !== 'object') st.rhLvl = {}; for (const k in st.rhLvl) if (![0, 1, 2].includes(st.rhLvl[k])) st.rhLvl[k] = 0; delete st.rhSpeed;
   for (const k of ['bass', 'treb']) if (!(Math.abs(+st[k]) <= 10)) st[k] = 0;
   if (!(st.lat >= 0 && st.lat <= 600)) st.lat = 0;
   if (!(st.warmBpm >= 40 && st.warmBpm <= 200)) st.warmBpm = 60;

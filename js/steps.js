@@ -137,29 +137,29 @@ ${s.check ? `<div><h3 style="margin-top:0">Перевір себе</h3><p class=
   // Спершу 4 клацання «слухай», потім удар на кожне клацання. Після кожного удару в його клітинці видно: вчасно, рано чи пізно.
   // Стала затримка (навушники, Bluetooth) не заважає: рахуємо, наскільки удари рівні між собою, а не відносно клацання.
   function rhythm(el, s, o) {
-    // Для новачка: завжди 8 ударів; восьмі - повільніше (50 на хвилину), допуск залежить від темпу, пройти можна з 6 із 8.
-    // Темп вибираєш сам: «Дуже повільно» (за замовчуванням), «Повільно», «Звичайно». Запам'ятовується.
-    const SPEEDS = sub2 => sub2 ? [35, 42, 50] : [40, 50, 60], NAMES = ['Дуже повільно', 'Повільно', 'Звичайно'];
-    const sub = s.rhythm, count = 8, NEED = 6; let run = null, bpm, q, beat, TOL;
-    const setSpeed = () => { bpm = SPEEDS(sub === 2)[st.rhSpeed || 0]; q = 60 / bpm; beat = q / sub; TOL = Math.min(0.12, beat * 0.16); };
+    // Для новачка: завжди 8 ударів; допуск залежить від темпу, пройти можна з 6 із 8.
+    // Темп програма підбирає сама: починає дуже повільно; вийшло - наступного разу трохи швидше; дві невдачі поспіль - повільніше.
+    const SPEEDS = sub2 => sub2 ? [35, 42, 50] : [40, 50, 60];
+    const sub = s.rhythm, count = 8, NEED = 6; let run = null, bpm, q, beat, TOL, fails = 0;
+    const lvl = () => (st.rhLvl || {})[sub] || 0, setLvl = v => { st.rhLvl = { ...(st.rhLvl || {}), [sub]: v }; St.save(); };
+    const setSpeed = () => { bpm = SPEEDS(sub === 2)[lvl()]; q = 60 / bpm; beat = q / sub; TOL = Math.min(0.12, beat * 0.16); };
     setSpeed();
     const lab = k => sub === 2 ? (k % 2 ? 'і' : String(k / 2 + 1)) : String(k + 1);
     const cells = n => Array.from({ length: n }, (_, k) => `<i data-k="${k}"><b>${lab(k)}</b><small></small></i>`).join('');
     el.innerHTML = `<p class="say">${s.text}</p>${micNote()}<div class="card rh" style="text-align:center">
 <ol class="rhHow"><li><b>Натисни «Старт»</b>.</li><li><b>Слухай</b> 4 клацання, поки не грай.</li><li><b>Грай</b>: один удар разом із кожним клацанням, ${count} разів.${sub === 2 ? ' Клацання йдуть удвічі частіше: рахуй «раз-і-два-і-три-і-чотири-і».' : ' Рахуй «раз-два-три-чотири».'} Клітинка, що світиться, показує, де ти.</li></ol>
 <p class="eyebrow" style="margin:10px 0 4px">Слухай</p><div class="beats cnt" id="cnt">${[1, 2, 3, 4].map(n => `<i>${n}</i>`).join('')}</div>
-<p class="eyebrow" style="margin:6px 0 4px">Грай · темп <span id="bpmT">${bpm}</span></p><div class="beats rhB" id="bt">${cells(count)}</div>
+<p class="eyebrow" style="margin:6px 0 4px">Грай</p><div class="beats rhB" id="bt">${cells(count)}</div>
 <p class="mut" id="ph">Зелене - вчасно, жовте - рано чи пізно, червоне - удару не було.</p></div>${fbHtml}
-<div class="row"><button id="go" class="main big">Старт</button><div class="seg rhSp" role="group" aria-label="Темп">${NAMES.map((n, i) => `<button data-sp="${i}" class="${(st.rhSpeed || 0) === i ? 'on' : ''}">${n}</button>`).join('')}</div><span class="grow"></span>${selfBtn(o.pass).html}</div>${hpNote}`;
+<div class="row"><button id="go" class="main big">Старт</button><span class="grow"></span>${selfBtn(o.pass).html}</div>${hpNote}`;
     selfBtn(o.pass).bind();
-    el.querySelectorAll('[data-sp]').forEach(b => { b.onclick = () => { if (run) return; st.rhSpeed = +b.dataset.sp; St.save(); setSpeed(); $('bpmT').textContent = bpm; el.querySelectorAll('[data-sp]').forEach(x => x.classList.toggle('on', x === b)); }; });
     const lat = () => (st.lat || 0) / 1000;
     const stop = () => { if (run) { run.t.forEach(clearTimeout); run = null; } E.listen(null); $('go').disabled = false; };
     const lit = (id, k) => el.querySelectorAll(`#${id} i`).forEach((x, j) => x.classList.toggle('on', j === k));
     const mark = (k, cls, txt) => { const c = el.querySelector(`#bt i[data-k="${k}"]`); if (!c) return; c.classList.remove('ok', 'off', 'miss'); if (cls) c.classList.add(cls); c.querySelector('small').textContent = txt || ''; };
     $('go').onclick = () => {
       if (!E.on) return say('Спершу увімкни слух угорі: без нього я не почую удари.', 'bad');
-      stop(); for (let k = 0; k < count; k++) mark(k, '', '');
+      stop(); setSpeed(); for (let k = 0; k < count; k++) mark(k, '', '');
       const ac = E.audio, t0 = ac.currentTime + 0.3, hits = [], start = t0 + 4 * q, L = lat(); $('go').disabled = true; say('', 'mut');
       run = { t: [] };
       const at = (t, f) => run.t.push(setTimeout(f, Math.max(0, (t - ac.currentTime + L) * 1000))); // мітка світиться разом із клацанням у навушниках
@@ -178,7 +178,10 @@ ${s.check ? `<div><h3 style="margin-top:0">Перевір себе</h3><p class=
         else if (late.length >= 2) tips.push('Здебільшого запізнюєшся: бий разом із клацанням, а не після нього.');
         if (miss.length >= 2) tips.push('Деяких ударів я не почув: бий трохи сильніше.');
         if (extra > 1) tips.push('Були зайві удари: один удар на одне клацання.');
-        say(r.ok ? `Рівно! Вчасно ${ok} з ${count}.` : `Вчасно ${ok} з ${count}, треба ${NEED}. ${tips.slice(0, 2).join(' ')} Не страшно: натисни «Старт» ще раз, це вправа на кілька спроб.`, r.ok ? 'ok' : 'bad');
+        let sp = '';
+        if (r.ok) { fails = 0; if (lvl() < 2) { setLvl(lvl() + 1); sp = ' Наступного разу трохи пришвидшимо.'; } }
+        else if (++fails >= 2 && lvl() > 0) { fails = 0; setLvl(lvl() - 1); sp = ' Трохи сповільнюю.'; }
+        say(r.ok ? `Рівно! Вчасно ${ok} з ${count}.${sp}` : `Вчасно ${ok} з ${count}, треба ${NEED}. ${tips.slice(0, 2).join(' ')}${sp} Не страшно: натисни «Старт» ще раз, це вправа на кілька спроб.`, r.ok ? 'ok' : 'bad');
         $('ph').textContent = r.ok ? 'Вийшло!' : 'Ще раз - і буде краще.';
         if (r.ok) o.pass('ok');
       });
