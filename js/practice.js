@@ -233,5 +233,78 @@ ${micNote()}
     return () => { clearTimeout(wait); E.listen(null); };
   }
 
-  window.Practice = { switchTab, warmTab, guessTab, latencyBox, rhythmTab, notesTab };
+  // ---------- Мелодія по колу: сама повторюється й прискорюється ----------
+  // Одна нота на одне клацання. Коло вийшло (9 з 10 нот вчасно) - наступне на 5 швидше; два кола поспіль погано - на 5 повільніше.
+  // Рахую лише ноти, які почув у своє клацання (± пів удару). Нот, яких не почув, не вигадую.
+  const MEL_STAGES = ['Перші звуки', 'Мелодія', 'Святкові мелодії', 'Рок'];
+  const melodies = () => window.Course.LESSONS.filter(l => MEL_STAGES.includes(l.stage)).map(l => {
+    const ns = l.steps.filter(s => s.notes && !s.chord); if (!ns.length) return null;
+    return { id: l.id, t: l.t, notes: ns.reduce((a, b) => b.notes.length > a.notes.length ? b : a).notes };
+  }).filter(Boolean);
+  function loopTab(el) {
+    const M = melodies(); let mel = M[0], seg = 'all', notes = [], bpm = 60, run = null, fails = 0, loops = 0, top = 0, cur = -1, hit = [], start = 0;
+    const segs = m => { const o = [['all', 'Уся мелодія (' + m.notes.length + ' нот)']]; if (m.notes.length > 10) for (let i = 0; i < m.notes.length; i += 8) o.push([String(i), `Ноти ${i + 1}-${Math.min(m.notes.length, i + 8)}`]); return o; };
+    const key = () => mel.id + ':' + seg;
+    const rec = () => (st.loop || {})[key()];
+    el.innerHTML = `<div class="card"><h3 style="margin-top:0">Мелодія по колу</h3>
+<p>Вибери мелодію й натисни «Старт». Я рахую 4 клацання, потім мелодія йде <b>по колу</b>: одна нота на одне клацання, без зупинок. Коли коло виходить чисто (9 з 10 нот вчасно), наступне буде трохи швидше. Двічі поспіль не вийшло: сповільню. Грай, доки не натиснеш «Стоп».</p>
+${micNote()}
+<div class="row"><label>Мелодія <select id="lm">${M.map((m, i) => `<option value="${i}">${esc(m.t)}</option>`).join('')}</select></label><label>Шматок <select id="ls"></select></label></div></div>
+<div class="card" style="margin-top:14px;text-align:center"><div class="row" style="justify-content:center;gap:28px"><div><p class="eyebrow" style="margin:0">Темп</p><div class="tnote" id="lb">60</div></div><div><p class="eyebrow" style="margin:0">Коло</p><div class="tnote" id="lc">0</div></div></div>
+<p class="mut" id="lp">Натисни «Старт».</p><div class="scroll" id="lt"></div>
+<div class="row" style="justify-content:center"><button class="main big" id="lg">▶ Старт</button><button id="ld" class="b2"><b>Послухати</b><small>як звучить у цьому темпі</small></button></div>
+<p class="small mut" id="lr"></p></div><div id="lfb" class="fb mut"></div>
+<p class="unsure">Метроном має звучати в навушниках, інакше я почую клацання замість гітари. Чи це саме та струна, стеж сам: я чую висоту ноти.</p>`;
+    const paint = () => { const w = notes.length > 16 ? Math.max(0, Math.min(cur - 6, notes.length - 16)) : 0, part = notes.slice(w, w + 16); $('lt').innerHTML = A.tab(part, cur - w); $('lb').textContent = bpm; $('lc').textContent = loops; };
+    const recLine = () => { const r = rec(); $('lr').textContent = r && r.best ? `Твій рекорд тут: темп ${r.best} (${r.day}). Наступного разу почнемо з ${r.bpm}.` : 'Рекорду для цього шматка ще немає.'; };
+    function pick() {
+      if (run) return; mel = M[+$('lm').value]; const o = segs(mel); if (!o.some(x => x[0] === seg)) seg = 'all';
+      $('ls').innerHTML = o.map(([v, t]) => `<option value="${v}">${t}</option>`).join(''); $('ls').value = seg;
+      notes = seg === 'all' ? mel.notes : mel.notes.slice(+seg, +seg + 8); bpm = (rec() && rec().bpm) || 60; cur = -1; loops = 0; paint(); recLine();
+    }
+    $('lm').onchange = () => { seg = 'all'; pick(); }; $('ls').onchange = () => { seg = $('ls').value; pick(); };
+    const lat = () => (st.lat || 0) / 1000;
+    function stop(msg) {
+      if (run) { run.t.forEach(clearTimeout); run = null; }
+      E.listen(null); if (top) { St.log({ k: 'loop', id: key(), top, loops }); top = 0; }
+      if (!$('lg')) return; $('lg').textContent = '▶ Старт'; $('lm').disabled = $('ls').disabled = false; cur = -1; paint(); $('lp').textContent = 'Натисни «Старт».';
+      if (msg) say('lfb', msg, 'mut');
+    }
+    function save(okBpm) {
+      st.loop = st.loop || {}; const r = st.loop[key()] || { best: 0 };
+      const best = Math.max(r.best || 0, okBpm || 0); // наступного разу починаємо з найшвидшого чистого темпу (розминка на знайомому)
+      st.loop[key()] = { bpm: best || bpm, best, day: St.day() }; St.save(); recLine();
+    }
+    function loop(t0, count) {
+      const ac = E.audio, q = 60 / bpm, L = lat(), at = (t, f) => run.t.push(setTimeout(f, Math.max(0, (t - ac.currentTime + L) * 1000)));
+      for (let k = 0; k < count; k++) { E.click(t0 + k * q, k === 0); at(t0 + k * q, () => { cur = -1; paint(); $('lp').textContent = 'Слухай: ' + (count - k) + '…'; }); }
+      start = t0 + count * q; hit = notes.map(() => false); const s0 = start;
+      notes.forEach((_, k) => { const t = s0 + k * q; E.click(t, k === 0); at(t, () => { cur = k; paint(); $('lp').textContent = 'Грай!'; }); });
+      at(s0 + notes.length * q + Math.min(0.4, q / 2), () => {
+        loops++; const n = notes.length, ok = hit.filter(Boolean).length, need = Math.ceil(n * 0.9); let ch = '';
+        if (ok >= need) { fails = 0; save(bpm); top = Math.max(top, bpm); if (bpm < 180) { bpm += 5; ch = ` Пришвидшую: ${bpm}.`; } }
+        else if (ok < n * 0.6 && ++fails >= 2 && bpm > 30) { fails = 0; bpm -= 5; ch = ` Сповільнюю: ${bpm}.`; }
+        say('lfb', `Коло ${loops}: вчасно ${ok} з ${n}${ok >= need ? ' ✓' : `, треба ${need}`}.${ch}`, ok >= need ? 'ok' : 'mut');
+        save(0); if (run) loop(ac.currentTime + 0.25, 2);
+      });
+    }
+    $('lg').onclick = () => {
+      if (run) return stop('Зупинено.');
+      if (!E.on) return say('lfb', 'Спершу увімкни слух угорі.', 'bad');
+      run = { t: [] }; fails = 0; loops = 0; top = 0; $('lg').textContent = '■ Стоп'; $('lm').disabled = $('ls').disabled = true; say('lfb', '', 'mut');
+      E.listen({ onNote(m, near, n, since) {
+        if (!run || n < 3) return false;
+        const t = E.audio.currentTime - (since || 0) - lat(), k = Math.round((t - start) / (60 / bpm));
+        if (k < 0 || k >= notes.length || hit[k]) return true;
+        if (near === C.midiAt(notes[k][0], notes[k][1])) { hit[k] = true; return true; }
+        return true;
+      }, onUnsure() {} });
+      loop(E.audio.currentTime + 0.3, 4);
+    };
+    $('ld').onclick = () => { if (!run) E.playNotes(notes, 60 / bpm); };
+    pick();
+    return () => stop();
+  }
+
+  window.Practice = { loopTab, switchTab, warmTab, guessTab, latencyBox, rhythmTab, notesTab };
 })();

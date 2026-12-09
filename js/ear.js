@@ -41,7 +41,8 @@
       const loud = st.amp === 'drive' || st.amp === 'metal';
       if (!loud || st.ngate === false) { if (amp.gate.gain.value < 0.99) amp.gate.gain.setTargetAtTime(1, ac.currentTime, 0.01); return; }
       amp.gateAn.getFloatTimeDomainData(buf); let e = 0; for (let i = 0; i < buf.length; i++) e += buf[i] * buf[i];
-      const rms = Math.sqrt(e / buf.length), thr = Math.max(0.003, (st.gate || 0.004) * 1.3);
+      // поріг у тих самих одиницях, що й слух програми (звук уже підсилений), з поправкою на гучність навушників
+      const rms = Math.sqrt(e / buf.length), thr = Math.max(0.003, (st.gate || 0.004) * 1.3) * (st.monVol || 1);
       if (rms > thr) amp.gate.gain.setTargetAtTime(1, ac.currentTime, 0.003); else amp.gate.gain.setTargetAtTime(0, ac.currentTime, 0.06);
     }, 20);
   }
@@ -76,10 +77,12 @@
   // Змінити звук: setAmp({ amp: 'drive', rev: true, echo: false, chorus: false, bass: 0, treb: 0, ngate: true })
   const setAmp = o => { Object.assign(st, o); St.save(); applyAmp(); document.dispatchEvent(new Event('sound')); };
   function applyMon() {
-    if (!mono) { monOn = false; return; }
+    // У навушники йде вже підсилений звук (той самий, що чує слух програми). Сирий звук з коробочки буває
+    // в десятки разів тихішим (ручка GAIN низько), і тоді в навушниках майже нічого не чути.
+    if (!gain) { monOn = false; return; }
     const want = !!st.mon;
     if (want === monOn) return;
-    if (want) mono.connect(monChain()); else { try { mono.disconnect(mon); } catch (e) {} }
+    if (want) gain.connect(monChain()); else { try { gain.disconnect(mon); } catch (e) {} }
     monOn = want;
   }
   const setMon = on => { st.mon = !!on; St.save(); ctx(); applyMon(); document.dispatchEvent(new Event('sound')); };
@@ -143,7 +146,7 @@
   // ---------- слух ----------
   function stop(msg) {
     session++; if (stream) stream.getTracks().forEach(t => t.stop()); if (src) src.disconnect();
-    if (mono && monOn) { try { mono.disconnect(mon); } catch (e) {} } monOn = false;
+    if (gain && monOn) { try { gain.disconnect(mon); } catch (e) {} } monOn = false;
     stream = src = mono = an = an2 = an3 = gain = null; chs = []; ui.state(false); ui.level(0); ui.status(msg || 'Слух вимкнено: я тебе не чую', msg ? 'bad' : '');
   }
   async function start(id) {

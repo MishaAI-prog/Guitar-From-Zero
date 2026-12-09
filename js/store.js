@@ -16,7 +16,8 @@
     gate: 0.004, boost: 'a', autoG: 1, vol: 0.9, theme: 'dark', dev: '', seen: false, skipSong: {}, tuneAuto: true, out: '', legendSeen: false, autoNext: true, gameEndless: false, mon: false, monVol: 1, newsSeen: '', t: 0, amp: 'clean', rev: false, lat: 0, oneMin: {}, guessLv: 'open', warmBpm: 60, myName: '', ny: true, cues: true, hint: true, bigHud: false, goalMin: 20, goalDays: 5, echo: false, chorus: false, bass: 0, treb: 0, ngate: true, rhLvl: {}, quickT: 6, best: {},
     uid: '',      // мітка саме цієї копії програми (щоб звіт про успіхи не сплутати з чужим)
     log: [],      // журнал спроб для звіту: { d: день, k: що, ... }, останні 500
-    doneDay: {}   // урок -> день, коли вперше пройдено
+    doneDay: {},  // урок -> день, коли вперше пройдено
+    loop: {}      // «Мелодія по колу»: 'урок:шматок' -> { bpm: з чого почати, best: найшвидший чистий темп, day }
   });
   let st = blank();
   // Прогрес лежить у двох місцях: у пам'яті вікна (localStorage) і у файлі progress.json, який веде Guitar.exe
@@ -32,7 +33,7 @@
   try { if (!Object.keys(st.str).length) { const o = JSON.parse(localStorage.getItem('guitar-stats') || '{}'); if (o.str && typeof o.str === 'object') st.str = o.str; } } catch (e) {}
   if (!['a', '1', '4', '12', '35'].includes(st.boost)) st.boost = 'a';
   if (!['clean', 'warm', 'drive', 'metal'].includes(st.amp)) st.amp = 'clean';
-  if (!st.rhLvl || typeof st.rhLvl !== 'object') st.rhLvl = {}; for (const k in st.rhLvl) if (![0, 1, 2].includes(st.rhLvl[k])) st.rhLvl[k] = 0; delete st.rhSpeed; if (!Array.isArray(st.log)) st.log = []; if (!st.doneDay || typeof st.doneDay !== 'object') st.doneDay = {};
+  if (!st.rhLvl || typeof st.rhLvl !== 'object') st.rhLvl = {}; for (const k in st.rhLvl) if (![0, 1, 2].includes(st.rhLvl[k])) st.rhLvl[k] = 0; delete st.rhSpeed; if (!Array.isArray(st.log)) st.log = []; if (!st.doneDay || typeof st.doneDay !== 'object') st.doneDay = {}; if (!st.loop || typeof st.loop !== 'object') st.loop = {};
   const newUid = !/^[a-z0-9]{8,20}$/.test(st.uid); if (newUid) st.uid = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); if (!st.best || typeof st.best !== 'object') st.best = {}; if (!(st.quickT >= 2 && st.quickT <= 10)) st.quickT = 6;
   for (const k of ['bass', 'treb']) if (!(Math.abs(+st[k]) <= 10)) st[k] = 0;
   if (!(st.lat >= 0 && st.lat <= 600)) st.lat = 0;

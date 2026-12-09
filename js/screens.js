@@ -181,7 +181,9 @@ ${n ? `<p>Наступного разу: <b>${esc(n.t)}</b></p>` : ''}<p class="
   const fmtD = d => { const [y, m, dd] = d.split('-').map(Number); return new Date(y, m - 1, dd).toLocaleDateString('uk-UA', { day: 'numeric', month: 'long' }); };
   function rate(l, att) {
     const pr = l.steps.map((s, j) => [s, j]).filter(([s]) => Steps.practical(s));
-    if (!pr.length || pr.some(([, j]) => !att.ok.has(j))) return null;
+    if (!pr.length) return null;
+    const miss = pr.filter(([, j]) => !att.ok.has(j)).map(([, j]) => j + 1);
+    if (miss.length) return { none: true, miss };
     const items = pr.reduce((a, [s]) => a + (s.notes ? s.notes.length : s.strum ? s.strum.length : 4), 0);
     const target = pr.reduce((a, [s]) => a + (TIMED[Steps.kindOf(s)] ? TIMED[Steps.kindOf(s)](s) : 0), 0);
     const errLim = Math.max(1, Math.floor(items * 0.1)), fewErr = att.err <= errLim, fast = !target || att.t <= target;
@@ -205,12 +207,13 @@ ${n ? `<p>Наступного разу: <b>${esc(n.t)}</b></p>` : ''}<p class="
 ${opt.session ? '' : '<button id="toCourse" class="ghost">← Усі уроки</button>'}</div>
 <div class="steps">${l.steps.map((_, j) => { const p = st.pass[key(l, j)]; return `<i class="${j === i ? 'c' : p === 'self' ? 'u' : p ? 'd' : ''}" title="Крок ${j + 1}"></i>`; }).join('')}</div>
 <div class="card" id="stp"></div>
-<div class="nav"><button id="prevB" ${i ? '' : 'disabled'}>← Назад</button><span class="why" id="why"></span>${strumHint(s)}<button class="main big" id="nextB">${i + 1 < l.steps.length ? 'Далі →' : 'Завершити урок'}</button></div>
+<div class="nav"><button id="prevB" ${i ? '' : 'disabled'}>← Назад</button><span class="why" id="why"></span>${strumHint(s)}${had && Steps.practical(s) ? '<button id="skipS" class="ghost" title="Цей крок ти вже проходив. Без гри зірок за урок не буде.">Пропустити крок</button>' : ''}<button class="main big" id="nextB">${i + 1 < l.steps.length ? 'Далі →' : 'Завершити урок'}</button></div>
 <p class="src">Крок ${i + 1} з ${l.steps.length} · Джерела: ${U.srcLinks(SRC, l.src)}</p>`;
       if ($('toCourse')) $('toCourse').onclick = () => U.go('course');
       let res = null;
       const o = {
-        gate(open, why) { const ok = open || !!res || !!had; $('nextB').disabled = !ok; $('why').innerHTML = ok ? (had && !res ? '<span class="mut">Цей крок ти вже пройшов</span>' : '') : esc(why || ''); },
+        // На кроках «грай» «Далі» відкривається лише після гри саме зараз (навіть якщо крок пройдено раніше): так видно, де треба грати.
+        gate(open, why) { const ok = open || !!res || (!!had && !Steps.practical(s)); $('nextB').disabled = !ok; $('why').innerHTML = ok ? '' : esc(why || ''); },
         pass(r) {
           if (r === 'ok' && Steps.practical(s) && !att.ok.has(i)) { att.ok.add(i); if (TIMED[Steps.kindOf(s)]) att.t += (performance.now() - att.t0) / 1000; }
           res = r; const prev = st.pass[k]; st.pass[k] = prev === 'ok' || r === 'ok' ? 'ok' : prev === 'read' && r === 'self' ? 'self' : r; St.save();
@@ -225,15 +228,16 @@ ${opt.session ? '' : '<button id="toCourse" class="ghost">← Усі уроки<
       $('stp').querySelectorAll('button.b2').forEach(b => { const x = b.querySelector('small'); if (x && !b.title) b.title = x.textContent; }); // підпис кнопки - у підказці, щоб урок поміщався
       bindKeys(o, () => $('nextB')); bindStrum(() => $('nextB'), Steps.kindOf(s) === 'read');
       $('prevB').onclick = () => { i--; show(); };
+      if ($('skipS')) $('skipS').onclick = () => $('nextB').onclick();
       $('nextB').onclick = () => {
         if (!res && o.onNext) o.onNext();
         if (!st.pass[k]) { st.pass[k] = Steps.practical(s) ? 'self' : 'read'; St.save(); }
         if (i + 1 < l.steps.length) { i++; show(); return; }
         const anySelf = l.steps.some((x, j) => Steps.practical(x) && st.pass[key(l, j)] === 'self');
         st.done[l.id] = anySelf ? 'self' : 'ok'; if (!st.doneDay[l.id]) st.doneDay[l.id] = St.day(); R.add(st.rep, l.id, today()); St.save(); E.cue('done');
-        const rt = rate(l, att), rec = rt ? saveBest(l, rt) : false;
-        St.log({ k: 'lesson', id: l.id, res: st.done[l.id], s: rt ? rt.s : 0, e: att.err, t: Math.round(att.t) });
-        if (opt.onDone) { if (rt) U.toast(`Урок «${l.t}»: ${STARS(rt.s)}${rec ? ' - новий рекорд!' : ''}`, 5000); return opt.onDone(st.done[l.id]); }
+        const rt = rate(l, att), rec = rt && !rt.none ? saveBest(l, rt) : false;
+        St.log({ k: 'lesson', id: l.id, res: st.done[l.id], s: rt && !rt.none ? rt.s : 0, e: att.err, t: Math.round(att.t) });
+        if (opt.onDone) { if (rt && !rt.none) U.toast(`Урок «${l.t}»: ${STARS(rt.s)}${rec ? ' - новий рекорд!' : ''}`, 5000); return opt.onDone(st.done[l.id]); }
         doneScreen(el, l, rt, rec);
       };
     }
@@ -241,7 +245,8 @@ ${opt.session ? '' : '<button id="toCourse" class="ghost">← Усі уроки<
     return () => { document.removeEventListener('gfz-miss', onMiss); stopAuto(); E.onAnyHit = null; if (clean) clean(); };
   }
   function starsBox(l, rt, rec) {
-    if (!rt) return l.steps.some(s => Steps.practical(s)) ? `<p class="small mut" style="margin-top:14px">Зірки даю, коли всі кроки «грай» пройдено слухом за один захід. Пройди урок ще раз від початку, щоб їх отримати.</p>${bestLine(l)}` : '';
+    if (!rt) return '';
+    if (rt.none) return `<p class="small mut" style="margin-top:14px">Цього разу без зірок: ${rt.miss.length > 1 ? 'кроки' : 'крок'} ${rt.miss.join(', ')} я не почув (пропущено або забагато помилок). Зірки даю, коли всі кроки «грай» зараховано за один захід.</p>${bestLine(l)}`;
     const row = (ok, t) => `<li class="${ok ? 'ok' : ''}">${ok ? '★' : '☆'} ${t}</li>`;
     return `<div class="starsBig">${STARS(rt.s)}</div>${rec ? '<p class="ok" style="margin:4px 0"><b>Новий рекорд!</b></p>' : ''}
 <ul class="starList">${row(true, 'Пройдено: я все почув')}${row(rt.fewErr, `Помилок ${rt.e} (для зірки - не більше ${rt.errLim})`)}${row(rt.fast, rt.target ? `Час ${fmtT(rt.t)} (для зірки - до ${fmtT(rt.target)})` : 'Темп задавав метроном')}</ul>${rec ? '' : bestLine(l)}`;
@@ -281,8 +286,8 @@ ${stages.map(sg => { const ls = L.filter(l => l.stage === sg), d = ls.filter(l =
     const P = window.Practice;
     el.innerHTML = `<h2>Тюнер і метроном</h2><div class="tabs" id="tt"></div><div id="toolB"></div>`;
     let clean = null;
-    const pick = t => { if (clean) clean(); clean = null; E.listen(null); E.quiet(); clean = ({ tuner: tunerTab, metro: metroTab, chords: chordsTab, band: bandTab, switch: P.switchTab, warm: P.warmTab, guess: P.guessTab, rhythm: P.rhythmTab, fret: P.notesTab })[t]($('toolB')); };
-    U.tabs($('tt'), [['tuner', 'Тюнер'], ['metro', 'Метроном'], ['chords', 'Акорди'], ['switch', 'Переходи акордів'], ['warm', 'Розминка'], ['rhythm', 'Ритм'], ['fret', 'Ноти на грифі'], ['guess', 'Вгадай на слух'], ['band', 'Гра з гуртом']], tab || 'tuner', pick);
+    const pick = t => { if (clean) clean(); clean = null; E.listen(null); E.quiet(); clean = ({ tuner: tunerTab, metro: metroTab, chords: chordsTab, band: bandTab, switch: P.switchTab, loop: P.loopTab, warm: P.warmTab, guess: P.guessTab, rhythm: P.rhythmTab, fret: P.notesTab })[t]($('toolB')); };
+    U.tabs($('tt'), [['tuner', 'Тюнер'], ['metro', 'Метроном'], ['loop', 'Мелодія по колу'], ['chords', 'Акорди'], ['switch', 'Переходи акордів'], ['warm', 'Розминка'], ['rhythm', 'Ритм'], ['fret', 'Ноти на грифі'], ['guess', 'Вгадай на слух'], ['band', 'Гра з гуртом']], tab || 'tuner', pick);
     pick(tab || 'tuner');
     return () => { if (clean) clean(); };
   };

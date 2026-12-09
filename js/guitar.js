@@ -171,7 +171,10 @@ ${st.ear ? `<p class="small mut">Остання перевірка: ${st.ear.day
   function mine(name) {
     const d = st.days, last7 = [0, 1, 2, 3, 4, 5, 6].reduce((a, i) => a + (d[St.day(i)] || 0), 0);
     const best = Object.entries(st.oneMin).map(([k, v]) => [k.replace('-', ' ↔ '), v.best]).sort((a, b) => b[1] - a[1]).slice(0, 3);
-    return { app: 'gitara-z-nulya-rezultaty', name: String(name || 'Я').slice(0, 30), day: St.day(), total: Math.round(Object.values(d).reduce((a, b) => a + b, 0) / 60), week: Math.round(last7 / 60), streak: St.streak(), lessons: Object.keys(st.done).length, warm: st.warmBpm, changes: best, game: gameRec() };
+    return { app: 'gitara-z-nulya-rezultaty', name: String(name || 'Я').slice(0, 30), day: St.day(), total: Math.round(Object.values(d).reduce((a, b) => a + b, 0) / 60), week: Math.round(last7 / 60), streak: St.streak(), lessons: Object.keys(st.done).length, warm: st.warmBpm, changes: best, game: gameRec(),
+      stars: Object.values(st.best || {}).reduce((a, b) => a + (b.s || 0), 0), star3: Object.values(st.best || {}).filter(b => b.s === 3).length,
+      les: Object.fromEntries(Object.entries(st.best || {}).map(([k, v]) => [k, v.s])),
+      loop: Object.values(st.loop || {}).reduce((a, v) => Math.max(a, v.best || 0), 0) };
   }
   function cmpRow(t, a, b) { const w = typeof a === 'number' && typeof b === 'number' ? (a > b ? 0 : a < b ? 1 : -1) : -1; return `<tr><th>${t}</th><td>${w === 0 ? '<b>' + U.esc(a) + ' 🏆</b>' : U.esc(a)}</td><td>${w === 1 ? '<b>' + U.esc(b) + ' 🏆</b>' : U.esc(b)}</td></tr>`; }
   function diary(el) {
@@ -211,7 +214,13 @@ ${st.ear ? `<p class="small mut">Остання перевірка: ${st.ear.day
       const m = mine(st.myName), num = x => typeof x === 'number' && isFinite(x) ? x : 0;
       $('fc').innerHTML = `<table class="cmp" style="margin-top:14px"><tr><th></th><th>${U.esc(m.name)}</th><th>${U.esc(String(o.name || 'Друг').slice(0, 30))}</th></tr>
 ${cmpRow('Хвилин за 7 днів', m.week, num(o.week))}${cmpRow('Хвилин усього', m.total, num(o.total))}${cmpRow('Днів поспіль', m.streak, num(o.streak))}${cmpRow('Уроків пройдено', m.lessons, num(o.lessons))}${cmpRow('Темп розминки', m.warm, num(o.warm))}${cmpRow('Зірок у грі', m.game.stars, num(o.game && o.game.stars))}${cmpRow('Найбільше очок у грі', m.game.best, num(o.game && o.game.best))}${cmpRow('Серія «без кінця»', m.game.streak, num(o.game && o.game.streak))}
+${cmpRow('Зірок за уроки', m.stars, num(o.stars))}${cmpRow('Уроків на ★★★', m.star3, num(o.star3))}${cmpRow('Мелодія по колу: найшвидший чистий темп', m.loop, num(o.loop))}
 ${cmpRow('Найкращі переходи', m.changes.map(x => x.join(': ')).join(', ') || '—', Array.isArray(o.changes) ? o.changes.slice(0, 3).map(x => String(x).slice(0, 20)).join(', ') || '—' : '—')}</table>
+${(() => { // рейтинг по уроках: у кого більше зірок за кожен урок
+      const ol = o.les && typeof o.les === 'object' ? o.les : {}, S = n => n ? '★'.repeat(n) + '☆'.repeat(3 - n) : '—';
+      const ids = window.Course.LESSONS.filter(l => m.les[l.id] || num(ol[l.id])).map(l => l);
+      return ids.length ? `<h3>Уроки: хто краще</h3><table class="cmp"><tr><th>Урок</th><th>${U.esc(m.name)}</th><th>${U.esc(String(o.name || 'Друг').slice(0, 30))}</th></tr>${ids.map(l => { const a = m.les[l.id] || 0, b = Math.min(3, num(ol[l.id])); return `<tr><th>${U.esc(l.t)}</th><td>${a > b ? '<b>' + S(a) + ' 🏆</b>' : S(a)}</td><td>${b > a ? '<b>' + S(b) + ' 🏆</b>' : S(b)}</td></tr>`; }).join('')}</table>` : '';
+    })()}
 <p class="small mut">Результати друга на ${U.esc(String(o.day || '?').slice(0, 10))}.</p>`;
     };
   }
