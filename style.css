@@ -346,3 +346,7 @@ body.ny main .card .card::before,body.ny .sndP::before{display:none}
 @media (prefers-reduced-motion:reduce){.baubles i{animation:none}}
 @media(max-width:1100px){.baubles{display:none}}
 .qbar{height:8px;border-radius:4px;background:var(--s3);overflow:hidden;max-width:320px;margin:4px auto 0}.qbar i{display:block;height:100%;width:100%;background:var(--ok);transition:width .1s linear}.qbar i.late{background:var(--bad)}
+.best{margin:6px 0 0;font-size:14px;color:var(--m)}.best .stars,.starsBig{color:#e9b949;letter-spacing:2px}
+.starsBig{font-size:44px;line-height:1;margin:14px 0 4px}
+.starList{list-style:none;padding:0;margin:8px auto 0;display:inline-flex;flex-direction:column;gap:4px;text-align:left;color:var(--m)}.starList li.ok{color:inherit}
+.les .st .tag.ok{letter-spacing:1px}

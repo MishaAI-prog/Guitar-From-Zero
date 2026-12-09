@@ -11,6 +11,8 @@
   const practical = s => kindOf(s) !== 'read' && kindOf(s) !== 'band';
   const MIRROR = { sit: 'sit', lap: 'sit', thumb: 'thumb', press: 'press', pick: 'pick' };
 
+  // Помилка гри (почув не те): урок рахує помилки для зірок.
+  const miss = () => document.dispatchEvent(new Event('gfz-miss'));
   const fbHtml = '<div id="fb" class="fb mut" aria-live="polite"></div>';
   function say(t, c) { const f = $('fb'); if (f) { f.innerHTML = t; f.className = 'fb ' + (c || ''); } }
   const micNote = () => E.on ? '' : '<div class="note"><b>Слух вимкнено.</b> Без нього я не можу перевірити, чи вийшло. <button class="main cmic">Увімкнути слух</button></div>';
@@ -74,7 +76,7 @@ ${s.check ? `<div><h3 style="margin-top:0">Перевір себе</h3><p class=
           if ($('hear')) $('hear').textContent = C.nameOf(near);
           const key = sv + '-' + fv, v = st.notes[key] = st.notes[key] || [0, 0];
           if (r.ok && n >= 4) { v[0]++; i++; if (i >= list.length) finish(); else { say(r.text + ' Далі: ' + desc(list[i]) + '.', 'ok'); paint(); E.cue('ok'); E.hint(C.midiAt(list[i][0], list[i][1]), 0.15); } return true; }
-          if (!r.ok && n >= 8) { v[1]++; err++; say(r.text, 'bad'); E.cue('bad'); return true; }
+          if (!r.ok && n >= 8) { v[1]++; err++; say(r.text, 'bad'); E.cue('bad'); miss(); return true; }
           return false;
         },
         onUnsure() { say('Не впевнений, що чую: звучить кілька струн або шум. Заглуши зайві струни й зіграй одну. Помилкою це не рахую.', 'mut'); }
@@ -121,7 +123,7 @@ ${s.check ? `<div><h3 style="margin-top:0">Перевір себе</h3><p class=
         if (i >= list.length) return;
         const r = S.judgeChord(v, list[i]);
         if (r.ok) { i++; paint(); if (i < list.length) E.cue('ok'); if (i >= list.length) { E.listen(null); const lim = R.limit(list.length); if (err <= lim) { say(`Готово! Помилок: ${err}.`, 'ok'); o.pass('ok'); } else say(`Помилок ${err}, а можна не більше ${lim}. Ще раз, повільніше.`, 'bad'); } else say(r.text + ' Далі ' + list[i] + '.', 'ok'); }
-        else { err++; say(r.text, 'bad'); E.cue('bad'); }
+        else { err++; say(r.text, 'bad'); E.cue('bad'); miss(); }
       } });
     }
     $('demo').onclick = () => E.strumChord(list[Math.min(i, list.length - 1)]);
@@ -174,7 +176,7 @@ ${s.check ? `<div><h3 style="margin-top:0">Перевір себе</h3><p class=
         if (!run || i >= list.length) return;
         const r = S.judgeChord(v, list[i]);
         if (r.ok) { const ok = !hint && (performance.now() - t0) / 1000 <= T(); if (ok) onTime++; E.cue('ok'); say(ok ? 'Вчасно!' : 'Правильно, але не вчасно.', ok ? 'ok' : 'mut'); i++; next(); }
-        else say(r.text, 'bad');
+        else { say(r.text, 'bad'); miss(); }
       } });
     };
     $('hint').onclick = () => { if (run) showHint(); };
@@ -234,7 +236,7 @@ ${s.check ? `<div><h3 style="margin-top:0">Перевір себе</h3><p class=
         else if (++fails >= 2 && lvl() > 0) { fails = 0; setLvl(lvl() - 1); sp = ' Трохи сповільнюю.'; }
         say(r.ok ? `Рівно! Вчасно ${ok} з ${count}.${sp}` : `Вчасно ${ok} з ${count}, треба ${NEED}. ${tips.slice(0, 2).join(' ')}${sp} Не страшно: натисни «Старт» ще раз, це вправа на кілька спроб.`, r.ok ? 'ok' : 'bad');
         $('ph').textContent = r.ok ? 'Вийшло!' : 'Ще раз - і буде краще.';
-        if (r.ok) o.pass('ok');
+        if (r.ok) o.pass('ok'); else miss();
       });
     };
     say(E.on ? 'Натисни «Старт».' : 'Щоб я перевірив, увімкни слух угорі.', 'mut');
@@ -269,7 +271,7 @@ ${s.check ? `<div><h3 style="margin-top:0">Перевір себе</h3><p class=
       E.listen({ onHit: t => { if (t > start - slot / 2) hits.push(t); } });
       run.push(setTimeout(() => {
         const r = C.patternReport(hits, start, slot, want); stop();
-        say(r.text, r.ok ? 'ok' : 'bad'); $('ph').textContent = r.ok ? 'Вийшло!' : 'Натисни «Старт» ще раз.';
+        if (!r.ok) miss(); say(r.text, r.ok ? 'ok' : 'bad'); $('ph').textContent = r.ok ? 'Вийшло!' : 'Натисни «Старт» ще раз.';
         if (r.ok) o.pass('ok');
       }, (start + 8 * slot + 0.5 - ac.currentTime) * 1000));
     };
