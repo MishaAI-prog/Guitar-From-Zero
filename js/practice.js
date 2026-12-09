@@ -8,15 +8,16 @@
 
   // ---------- Переходи між акордами: скільки змін за хвилину ----------
   // Вправа «One Minute Changes» (JustinGuitar, D'Addario): два акорди, одна хвилина, рахуємо зміни. Мета - близько 60.
-  function switchTab(el) {
+  // opt (у щоденному занятті): { a, b, onEnd(n) } - пара задана, вибору немає, після хвилини кличемо onEnd.
+  function switchTab(el, opt) {
     const names = Object.keys(CH);
-    let a = 'A', b = 'D', want = a, n = 0, end = 0, timer = 0, run = false;
+    let a = opt ? opt.a : 'A', b = opt ? opt.b : 'D', want = a, n = 0, end = 0, timer = 0, run = false;
     el.innerHTML = `<div class="card"><h3 style="margin-top:0">Переходи між акордами за хвилину</h3>
 <p>Вибери два акорди. Натисни «Старт» і хвилину перемикайся між ними: <b>один удар по кожному акорду</b>. Я рахую лише ті акорди, які почув правильно. Мета: близько 60 за хвилину (один за секунду), але спершу важливо, щоб акорд звучав чисто.</p>
 <p class="small mut">Порада: знайди палець, який не зрушує з місця або рухається найменше, і переставляй решту пальців разом. Якщо в пісні якийсь перехід важкий, тренуй саме його. Джерела: ${U.srcLinks(SRC, ['omc', 'omc2'])}</p>
 ${micNote()}
-<div class="row"><label>Перший <select id="sa">${names.map(x => `<option>${x}</option>`).join('')}</select></label><label>Другий <select id="sb">${names.map(x => `<option>${x}</option>`).join('')}</select></label></div></div>
-<div class="grid" style="margin-top:14px"><div class="card" style="text-align:center"><p class="eyebrow">Зараз грай</p><div class="bigchord" id="sw">A</div>
+<div class="row"${opt ? ' hidden' : ''}><label>Перший <select id="sa">${names.map(x => `<option>${x}</option>`).join('')}</select></label><label>Другий <select id="sb">${names.map(x => `<option>${x}</option>`).join('')}</select></label></div></div>
+<div class="grid" style="margin-top:14px"><div class="card" style="text-align:center"><p class="eyebrow">Зараз грай</p><div class="bigchord" id="sw">${a}</div>
 <div class="tnote" id="sc">0</div><p class="mut" id="st">60 секунд</p><button class="main big" id="sg">▶ Старт</button><p class="small mut" id="sbest"></p></div>
 <div><div class="board" id="sbA"></div><div class="board" id="sbB"></div></div></div><div id="sfb" class="fb mut"></div>`;
     const key = () => [a, b].join('-');
@@ -31,6 +32,7 @@ ${micNote()}
       const v = st.oneMin[key()] || { best: 0 }; const rec = n > v.best;
       st.oneMin[key()] = { best: Math.max(n, v.best), last: n, day: St.day() }; St.save(); best();
       say('sfb', n === 0 ? 'Я не почув жодного правильного акорду. Перевір слух (смужка вгорі) і грай по одному чіткому удару.' : `Хвилина минула: <b>${n}</b> правильних акордів.` + (rec ? ' Це новий рекорд!' : '') + (n >= 60 ? ' Ти вже досяг мети (60). Можна брати іншу пару.' : ' Повторюй цю вправу щодня, і число зростатиме.'), n ? 'ok' : 'bad');
+      if (opt && opt.onEnd) opt.onEnd(n);
     }
     $('sg').onclick = () => {
       if (run) return stop(false);

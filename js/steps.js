@@ -7,7 +7,7 @@
   const FING = ['', 'вказівний', 'середній', 'безіменний', 'мізинець'];
   const shape = n => CH[n].map((f, i) => [6 - i, f, FG[n][i]]).filter(x => x[1] >= 0);
   const desc = ([s, f, p]) => `струна ${s}, ` + (f ? `лад ${f}${p ? ', ' + FING[p] + ' палець' : ''}` : 'відкрита');
-  const kindOf = s => s.tuner ? 'tuner' : s.notes ? 'notes' : s.strum ? 'strum' : s.rhythm ? 'rhythm' : s.pattern ? 'pattern' : s.band ? 'band' : 'read';
+  const kindOf = s => s.tuner ? 'tuner' : s.notes ? 'notes' : s.quick ? 'quick' : s.strum ? 'strum' : s.rhythm ? 'rhythm' : s.pattern ? 'pattern' : s.band ? 'band' : 'read';
   const practical = s => kindOf(s) !== 'read' && kindOf(s) !== 'band';
   const MIRROR = { sit: 'sit', lap: 'sit', thumb: 'thumb', press: 'press', pick: 'pick' };
 
@@ -130,6 +130,57 @@ ${s.check ? `<div><h3 style="margin-top:0">Перевір себе</h3><p class=
     paint(); say(E.on ? 'Грай ' + list[0] + '.' : 'Щоб я перевірив, увімкни слух.', 'mut'); listen();
     o.gate(false, 'Зіграй усі акорди, і кнопка «Далі» відкриється');
     return () => E.listen(null);
+  }
+
+  // ---------- акорди на час (повторення) ----------
+  // Видно лише назву. На кожен акорд є кілька секунд (st.quickT). Встиг - рахуємо «вчасно»; не встиг - показуємо схему, грай далі.
+  // Усі вчасно - наступного разу на секунду менше (до 2 с); менше половини вчасно - на секунду більше (до 10 с).
+  function quick(el, s, o) {
+    const list = s.quick; let i = 0, onTime = 0, t0 = 0, hint = false, timer = 0, run = false;
+    const T = () => st.quickT || 6;
+    el.innerHTML = `<p class="say">${s.text}</p>${micNote()}
+<div class="grid"><div class="card" style="text-align:center"><p class="eyebrow">Грай акорд</p><div class="bigchord" id="bc">?</div>
+<div class="qbar"><i id="qb"></i></div><p class="mut" id="nx">${list.length} акордів · на кожен ${T()} с</p><div class="dots" id="dt" style="justify-content:center"></div></div>
+<div class="board" id="brd" hidden></div></div>${fbHtml}
+<div class="row"><button id="go" class="main big">Старт</button><button id="hint" class="b2" disabled><b>Підказка</b><small>показати схему</small></button><span class="grow"></span>${selfBtn(o.pass).html}</div>`;
+    selfBtn(o.pass).bind();
+    const dots = () => { $('dt').innerHTML = list.map((x, k) => `<i class="${k < i ? 'd' : k === i ? 'c' : ''}"></i>`).join(''); };
+    const showHint = () => { hint = true; $('brd').hidden = false; $('brd').innerHTML = A.board(shape(list[i]), null, true); };
+    const stop = () => { run = false; clearInterval(timer); E.listen(null); if ($('go')) $('go').disabled = false; if ($('hint')) $('hint').disabled = true; };
+    function next() {
+      if (i >= list.length) return end();
+      hint = false; t0 = performance.now(); $('brd').hidden = true; $('bc').textContent = list[i]; $('nx').textContent = `${i + 1} з ${list.length}`; dots();
+    }
+    function end() {
+      stop(); $('bc').textContent = '✓'; $('qb').style.width = '0'; dots();
+      const n = list.length, need = n - R.limit(n), t = T(); let ch = '';
+      if (onTime === n && t > 2) { st.quickT = t - 1; ch = ` Наступного разу дам менше часу: ${t - 1} с.`; }
+      else if (onTime < n / 2 && t < 10) { st.quickT = t + 1; ch = ` Наступного разу дам більше часу: ${t + 1} с.`; }
+      St.save();
+      if (onTime >= need) { say(`Вчасно ${onTime} з ${n}.${ch}`, 'ok'); o.pass('ok'); }
+      else say(`Вчасно ${onTime} з ${n}, треба ${need}.${ch} Натисни «Старт» ще раз: з кожним разом руки пам'ятають краще.`, 'bad');
+      $('go').textContent = 'Ще раз';
+    }
+    $('go').onclick = () => {
+      if (!E.on) return say('Спершу увімкни слух угорі.', 'bad');
+      i = 0; onTime = 0; run = true; $('go').disabled = true; $('hint').disabled = false; say('', 'mut'); next();
+      timer = setInterval(() => {
+        if (!run || !$('qb')) return;
+        const left = Math.max(0, 1 - (performance.now() - t0) / 1000 / T());
+        $('qb').style.width = (left * 100) + '%'; $('qb').classList.toggle('late', left < 0.3);
+        if (left === 0 && !hint) { showHint(); say('Час минув. Ось схема: постав пальці й зіграй.', 'mut'); }
+      }, 100);
+      E.listen({ onChord(v) {
+        if (!run || i >= list.length) return;
+        const r = S.judgeChord(v, list[i]);
+        if (r.ok) { const ok = !hint && (performance.now() - t0) / 1000 <= T(); if (ok) onTime++; E.cue('ok'); say(ok ? 'Вчасно!' : 'Правильно, але не вчасно.', ok ? 'ok' : 'mut'); i++; next(); }
+        else say(r.text, 'bad');
+      } });
+    };
+    $('hint').onclick = () => { if (run) showHint(); };
+    dots(); say(E.on ? 'Натисни «Старт», коли будеш готовий.' : 'Щоб я перевірив, увімкни слух.', 'mut');
+    o.gate(false, 'Зіграй акорди вчасно, і кнопка «Далі» відкриється');
+    return stop;
   }
 
   // ---------- рівний ритм ----------
@@ -351,7 +402,7 @@ ${[-50, -25, 0, 25, 50].map(c => { const a = (c * 1.4 - 90) * Math.PI / 180; ret
   // o: { pass(result), gate(open, why), onNext, keys }
   function mount(el, s, o) {
     const k = kindOf(s);
-    return ({ read, notes, strum, rhythm, pattern, band, tuner })[k](el, s, o);
+    return ({ read, notes, strum, quick, rhythm, pattern, band, tuner })[k](el, s, o);
   }
   window.Steps = { mount, kindOf, practical, shape, desc, FING, tuner, pattern };
 })();

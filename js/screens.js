@@ -15,6 +15,24 @@
     const due = R.due(st.rep, ids, today());
     return [...due.filter(id => st.done[id] === 'self'), ...due.filter(id => st.done[id] !== 'self')].slice(0, 2);
   }
+  // Акорди, які вже вивчено (з пройдених уроків).
+  const learned = () => [...new Set(L.filter(l => st.done[l.id]).flatMap(l => l.steps.filter(s => s.chord).map(s => s.chord)))];
+  // «Хвилина переходів»: раз на день одна пара з вивчених акордів - та, де рекорд найменший.
+  const PAIRS = [['Em', 'Am'], ['Am', 'C'], ['C', 'G'], ['G', 'D'], ['E', 'A'], ['A', 'D'], ['Am', 'Dm'], ['Em', 'G'], ['Em', 'C'], ['Dm', 'E'], ['Am', 'E'], ['Am', 'F'], ['C', 'F'], ['Em', 'D'], ['E5', 'A5'], ['G5', 'C5']];
+  function minutePair() {
+    const have = learned(), om = st.oneMin || {};
+    const ok = PAIRS.filter(([a, b]) => have.includes(a) && have.includes(b));
+    if (!ok.length || ok.some(([a, b]) => (om[a + '-' + b] || {}).day === St.day())) return null;
+    return ok.map(p => ({ p, v: om[p.join('-')] })).sort((x, y) => (x.v ? x.v.best : -1) - (y.v ? y.v.best : -1))[0];
+  }
+  // Повторення акордів на час: лише назва акорду, без схеми; треба встигнути за кілька секунд.
+  function quickStep(l) {
+    const own = [...new Set(l.steps.flatMap(s => s.strum || []))];
+    if (!own.length) return null;
+    const pool = [...own, ...learned().filter(c => !own.includes(c)).sort(() => Math.random() - 0.5)].slice(0, Math.max(3, own.length));
+    const seq = []; while (seq.length < 6) { const c = pool[Math.floor(Math.random() * pool.length)]; if (c !== seq[seq.length - 1]) seq.push(c); }
+    return { text: 'Повторення на час. Я показую тільки назву акорду, без схеми. Постав пальці й удар, поки не скінчився час. Не встиг або забув - покажу схему.', quick: seq };
+  }
   // Що буде в сьогоднішньому занятті.
   function plan() {
     const t = [];
@@ -22,7 +40,9 @@
     if (st.done.tune && !St.tunedToday()) t.push({ type: 'tune', t: 'Налаштувати струни', why: 'щоб усе звучало правильно' });
     const warm = st.done.spider ? [byId('spider'), 1] : st.done.open ? [byId('open'), 0] : null;
     if (warm) t.push({ type: 'step', l: warm[0], i: warm[1], t: 'Розминка', why: warm[0].t });
-    reviewList().filter(id => !warm || id !== warm[0].id).forEach(id => { const l = byId(id); t.push({ type: 'review', l, i: practiceStep(l), t: 'Повторення', why: l.t + (st.done[id] === 'self' ? ' · перевірю слухом' : '') }); });
+    reviewList().filter(id => !warm || id !== warm[0].id).forEach(id => { const l = byId(id), q = st.done[id] === 'ok' ? quickStep(l) : null; t.push({ type: 'review', l, i: practiceStep(l), s: q, t: q ? 'Повторення на час' : 'Повторення', why: l.t + (st.done[id] === 'self' ? ' · перевірю слухом' : '') }); });
+    const mp = minutePair();
+    if (mp) t.push({ type: 'minute', a: mp.p[0], b: mp.p[1], t: 'Хвилина переходів', why: `${mp.p[0]} ↔ ${mp.p[1]}` + (mp.v ? ` · твій рекорд ${mp.v.best}` : ' · перший раз') });
     const n = nextLesson();
     if (n) t.push({ type: 'lesson', l: n, t: stepsDone(n) ? 'Продовжити урок' : 'Новий урок', why: n.t });
     return t;
@@ -74,7 +94,13 @@ ${self ? `<p class="small mut" style="margin-top:12px">◐ ${self} уроків 
       $('sOut').onclick = () => finish(true);
       const body = $('sBody');
       if (x.type === 'lesson') { clean = player(body, x.l, { session: true, onDone: () => { k++; show(); } }); return; }
-      const s = x.type === 'tune' ? { text: 'Спершу налаштуємо гітару. Струни щодня трохи розстроюються, і тоді навіть правильна гра звучить неправильно.', tuner: true } : x.l.steps[x.i];
+      if (x.type === 'minute') {
+        body.innerHTML = `<h2>${x.t}</h2><p class="mut">Так пальці звикають самі: щодня одна хвилина, і число зростає. Рахую лише правильні акорди.</p><div id="stp" style="margin-top:14px"></div><div class="nav"><span class="why" id="why">Пограй хвилину, і кнопка «Далі» відкриється</span><button id="skipR">Пропустити</button><button class="main big" id="nextB" disabled>Далі →</button></div>`;
+        clean = window.Practice.switchTab($('stp'), { a: x.a, b: x.b, onEnd: () => { $('nextB').disabled = false; $('why').textContent = ''; } });
+        $('nextB').onclick = $('skipR').onclick = () => { k++; show(); };
+        return;
+      }
+      const s = x.s ? x.s : x.type === 'tune' ? { text: 'Спершу налаштуємо гітару. Струни щодня трохи розстроюються, і тоді навіть правильна гра звучить неправильно.', tuner: true } : x.l.steps[x.i];
       body.innerHTML = `<h2>${x.t}</h2><p class="mut">${esc(x.why)}</p><div class="card" id="stp" style="margin-top:14px"></div><div class="nav"><span class="why" id="why"></span>${x.type === 'review' ? '<button id="skipR">Пропустити</button>' : ''}${strumHint(s)}<button class="main big" id="nextB" disabled>Далі →</button></div>`;
       let res = null;
       const o = {
