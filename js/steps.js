@@ -158,7 +158,7 @@ ${s.check ? `<div><h3 style="margin-top:0">Перевір себе</h3><p class=
       const n = list.length, need = n - R.limit(n), t = T(); let ch = '';
       if (onTime === n && t > 2) { st.quickT = t - 1; ch = ` Наступного разу дам менше часу: ${t - 1} с.`; }
       else if (onTime < n / 2 && t < 10) { st.quickT = t + 1; ch = ` Наступного разу дам більше часу: ${t + 1} с.`; }
-      St.save();
+      St.log({ k: 'quick', on: onTime, n, T: t });
       if (onTime >= need) { say(`Вчасно ${onTime} з ${n}.${ch}`, 'ok'); o.pass('ok'); }
       else say(`Вчасно ${onTime} з ${n}, треба ${need}.${ch} Натисни «Старт» ще раз: з кожним разом руки пам'ятають краще.`, 'bad');
       $('go').textContent = 'Ще раз';
@@ -231,6 +231,7 @@ ${s.check ? `<div><h3 style="margin-top:0">Перевір себе</h3><p class=
         else if (late.length >= 2) tips.push('Здебільшого запізнюєшся: бий разом із клацанням, а не після нього.');
         if (miss.length >= 2) tips.push('Деяких ударів я не почув: бий трохи сильніше.');
         if (extra > 1) tips.push('Були зайві удари: один удар на одне клацання.');
+        St.log({ k: 'rhythm', sub, ok: ok, bpm });
         let sp = '';
         if (r.ok) { fails = 0; if (lvl() < 2) { setLvl(lvl() + 1); sp = ' Наступного разу трохи пришвидшимо.'; } }
         else if (++fails >= 2 && lvl() > 0) { fails = 0; setLvl(lvl() - 1); sp = ' Трохи сповільнюю.'; }

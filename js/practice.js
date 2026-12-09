@@ -30,7 +30,7 @@ ${micNote()}
       run = false; clearInterval(timer); E.listen(null); $('sg').textContent = '▶ Старт'; $('sa').disabled = $('sb').disabled = false;
       if (!done) return say('sfb', 'Зупинено. Не рахую.', 'mut');
       const v = st.oneMin[key()] || { best: 0 }; const rec = n > v.best;
-      st.oneMin[key()] = { best: Math.max(n, v.best), last: n, day: St.day() }; St.save(); best();
+      st.oneMin[key()] = { best: Math.max(n, v.best), last: n, day: St.day() }; St.log({ k: 'minute', pair: key(), n }); best();
       say('sfb', n === 0 ? 'Я не почув жодного правильного акорду. Перевір слух (смужка вгорі) і грай по одному чіткому удару.' : `Хвилина минула: <b>${n}</b> правильних акордів.` + (rec ? ' Це новий рекорд!' : '') + (n >= 60 ? ' Ти вже досяг мети (60). Можна брати іншу пару.' : ' Повторюй цю вправу щодня, і число зростатиме.'), n ? 'ok' : 'bad');
       if (opt && opt.onEnd) opt.onEnd(n);
     }

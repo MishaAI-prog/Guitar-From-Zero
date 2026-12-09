@@ -113,10 +113,10 @@ ${self ? `<p class="small mut" style="margin-top:12px">◐ ${self} уроків 
       bindKeys(o, () => $('nextB')); bindStrum(() => $('nextB'), Steps.kindOf(s) === 'read');
       $('nextB').onclick = () => {
         if (o.onNext && !res) o.onNext();
-        if (x.type === 'review') { R.grade(st.rep, x.l.id, res === 'ok', today()); if (res === 'ok' && st.done[x.l.id] === 'self') st.done[x.l.id] = 'ok'; St.save(); }
+        if (x.type === 'review') { St.log({ k: 'review', id: x.l.id, ok: res === 'ok' ? 1 : 0, quick: x.s ? 1 : 0 }); R.grade(st.rep, x.l.id, res === 'ok', today()); if (res === 'ok' && st.done[x.l.id] === 'self') st.done[x.l.id] = 'ok'; St.save(); }
         k++; show();
       };
-      if ($('skipR')) $('skipR').onclick = () => { R.grade(st.rep, x.l.id, false, today()); St.save(); k++; show(); };
+      if ($('skipR')) $('skipR').onclick = () => { St.log({ k: 'review', id: x.l.id, ok: 0, skip: 1 }); R.grade(st.rep, x.l.id, false, today()); St.save(); k++; show(); };
     }
     function finish(early) {
       if (clean) { clean(); clean = null; }
@@ -230,8 +230,9 @@ ${opt.session ? '' : '<button id="toCourse" class="ghost">← Усі уроки<
         if (!st.pass[k]) { st.pass[k] = Steps.practical(s) ? 'self' : 'read'; St.save(); }
         if (i + 1 < l.steps.length) { i++; show(); return; }
         const anySelf = l.steps.some((x, j) => Steps.practical(x) && st.pass[key(l, j)] === 'self');
-        st.done[l.id] = anySelf ? 'self' : 'ok'; R.add(st.rep, l.id, today()); St.save(); E.cue('done');
+        st.done[l.id] = anySelf ? 'self' : 'ok'; if (!st.doneDay[l.id]) st.doneDay[l.id] = St.day(); R.add(st.rep, l.id, today()); St.save(); E.cue('done');
         const rt = rate(l, att), rec = rt ? saveBest(l, rt) : false;
+        St.log({ k: 'lesson', id: l.id, res: st.done[l.id], s: rt ? rt.s : 0, e: att.err, t: Math.round(att.t) });
         if (opt.onDone) { if (rt) U.toast(`Урок «${l.t}»: ${STARS(rt.s)}${rec ? ' - новий рекорд!' : ''}`, 5000); return opt.onDone(st.done[l.id]); }
         doneScreen(el, l, rt, rec);
       };

@@ -13,7 +13,10 @@
     notes: {},    // 'струна-лад' -> [вийшло, ні]
     ear: null,    // перевірка слуху: { day, ok }
     level: null,  // остання перевірка гучності: { day, ok }
-    gate: 0.004, boost: 'a', autoG: 1, vol: 0.9, theme: 'dark', dev: '', seen: false, skipSong: {}, tuneAuto: true, out: '', legendSeen: false, autoNext: true, gameEndless: false, mon: false, monVol: 1, newsSeen: '', t: 0, amp: 'clean', rev: false, lat: 0, oneMin: {}, guessLv: 'open', warmBpm: 60, myName: '', ny: true, cues: true, hint: true, bigHud: false, goalMin: 20, goalDays: 5, echo: false, chorus: false, bass: 0, treb: 0, ngate: true, rhLvl: {}, quickT: 6, best: {}
+    gate: 0.004, boost: 'a', autoG: 1, vol: 0.9, theme: 'dark', dev: '', seen: false, skipSong: {}, tuneAuto: true, out: '', legendSeen: false, autoNext: true, gameEndless: false, mon: false, monVol: 1, newsSeen: '', t: 0, amp: 'clean', rev: false, lat: 0, oneMin: {}, guessLv: 'open', warmBpm: 60, myName: '', ny: true, cues: true, hint: true, bigHud: false, goalMin: 20, goalDays: 5, echo: false, chorus: false, bass: 0, treb: 0, ngate: true, rhLvl: {}, quickT: 6, best: {},
+    uid: '',      // мітка саме цієї копії програми (щоб звіт про успіхи не сплутати з чужим)
+    log: [],      // журнал спроб для звіту: { d: день, k: що, ... }, останні 500
+    doneDay: {}   // урок -> день, коли вперше пройдено
   });
   let st = blank();
   // Прогрес лежить у двох місцях: у пам'яті вікна (localStorage) і у файлі progress.json, який веде Guitar.exe
@@ -29,7 +32,8 @@
   try { if (!Object.keys(st.str).length) { const o = JSON.parse(localStorage.getItem('guitar-stats') || '{}'); if (o.str && typeof o.str === 'object') st.str = o.str; } } catch (e) {}
   if (!['a', '1', '4', '12', '35'].includes(st.boost)) st.boost = 'a';
   if (!['clean', 'warm', 'drive', 'metal'].includes(st.amp)) st.amp = 'clean';
-  if (!st.rhLvl || typeof st.rhLvl !== 'object') st.rhLvl = {}; for (const k in st.rhLvl) if (![0, 1, 2].includes(st.rhLvl[k])) st.rhLvl[k] = 0; delete st.rhSpeed; if (!st.best || typeof st.best !== 'object') st.best = {}; if (!(st.quickT >= 2 && st.quickT <= 10)) st.quickT = 6;
+  if (!st.rhLvl || typeof st.rhLvl !== 'object') st.rhLvl = {}; for (const k in st.rhLvl) if (![0, 1, 2].includes(st.rhLvl[k])) st.rhLvl[k] = 0; delete st.rhSpeed; if (!Array.isArray(st.log)) st.log = []; if (!st.doneDay || typeof st.doneDay !== 'object') st.doneDay = {};
+  const newUid = !/^[a-z0-9]{8,20}$/.test(st.uid); if (newUid) st.uid = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); if (!st.best || typeof st.best !== 'object') st.best = {}; if (!(st.quickT >= 2 && st.quickT <= 10)) st.quickT = 6;
   for (const k of ['bass', 'treb']) if (!(Math.abs(+st[k]) <= 10)) st[k] = 0;
   if (!(st.lat >= 0 && st.lat <= 600)) st.lat = 0;
   if (!(st.warmBpm >= 40 && st.warmBpm <= 200)) st.warmBpm = 60;
@@ -44,7 +48,7 @@
   };
   const flush = () => { if (host && fileT) { clearTimeout(fileT); toFile(); } };
   addEventListener('pagehide', flush);
-  if (host && (!ok(file) || pickOld === file)) save(); // файлу ще немає - створюємо; пам'ять вікна порожня чи старіша - відновлюємо з файлу
+  if (newUid || (host && (!ok(file) || pickOld === file))) save(); // файлу ще немає - створюємо; пам'ять вікна порожня чи старіша - відновлюємо з файлу
   const day = (n = 0) => { const d = new Date(); d.setDate(d.getDate() - n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   const streak = () => { let n = 0, i = st.days[day()] ? 0 : 1; while ((st.days[day(i)] || 0) > 0) { n++; i++; } return n; };
   // Ціль тижня (з понеділка): скільки днів зіграно щонайменше goalMin хвилин.
@@ -59,5 +63,7 @@
     const fresh = blank(); for (const k in fresh) st[k] = o[k] !== undefined && typeof o[k] === typeof fresh[k] ? o[k] : fresh[k];
     save();
   }
-  window.Store = { st, save, flush, day, streak, week, tunedToday, backup, restore };
+  // Запис у журнал (для звіту про успіхи). Лише те, що програма почула або що зробила людина.
+  function log(e) { st.log.push({ d: day(), ...e }); if (st.log.length > 500) st.log.splice(0, st.log.length - 500); save(); }
+  window.Store = { st, save, flush, day, streak, week, tunedToday, backup, restore, log };
 })();
