@@ -35,6 +35,11 @@ const mt = {}; log.filter(e => e.k === 'minute').forEach(e => (mt[e.pair] = mt[e
 for (const [k, a] of Object.entries(mt)) if (a.length > 1) out.push(`  ${k.replace('-', '↔')} по днях: ${a.slice(-10).join(' → ')}`);
 const lp = Object.entries(st.loop || {});
 if (lp.length) out.push('Мелодія по колу (найшвидший чистий темп): ' + lp.map(([k, v]) => { const [id, sg] = k.split(':'); return `${title(id)}${sg === 'all' ? '' : ' з ноти ' + (+sg + 1)} ${v.best || '—'} (${v.day})`; }).join('; '));
+const sl = Object.entries(st.sloop || {});
+if (sl.length) out.push('Пісня по колу (найшвидший чистий темп): ' + sl.map(([id, v]) => `${title(id)} ${v.best || '—'} (${v.day})`).join('; '));
+const bl = log.filter(e => e.k === 'blind');
+if (bl.length) out.push('Наосліп (останні): ' + bl.slice(-8).map(e => `${e.d.slice(5)} ${e.bk} ${e.on}/${e.n}, промахів ${e.err}, ${e.T} с`).join(' · '));
+if (st.wk && st.wk.v >= 0) out.push(`Виклик тижня ${st.wk.w} (${st.wk.id}): найкраще ${st.wk.v}${st.wk.e ? ', промахів ' + st.wk.e : ''}, спроб ${st.wk.tries}`);
 const stars = Object.values(best).reduce((a, b) => a + (b.s || 0), 0);
 if (stars) out.push(`Зірок за уроки: ${stars} (на ★★★: ${Object.values(best).filter(b => b.s === 3).length})`);
 out.push(`Повторення на час: зараз ${st.quickT || 6} с на акорд · рівень ритму: чверті ${((st.rhLvl || {})[1] || 0) + 1}/3, восьмі ${((st.rhLvl || {})[2] || 0) + 1}/3`);

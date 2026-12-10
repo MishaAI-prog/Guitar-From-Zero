@@ -191,7 +191,8 @@ ${s.check ? `<div><h3 style="margin-top:0">Перевір себе</h3><p class=
   function blind(el, s, o) {
     const pool = s.blind, n = s.n || 10, key = s.bk || 'x', OPEN = { 1: 64, 2: 59, 3: 55, 4: 50, 5: 45, 6: 40 };
     let list = [], i = 0, onTime = 0, err = 0, t0 = 0, hint = false, timer = 0, run = false;
-    const T = () => (st.blindT || {})[key] || 5;
+    const T = () => s.T || (st.blindT || {})[key] || 5; // s.T - сталий час (виклик тижня: однаково для мене й друга)
+    const mark = (c, ok) => { const k = c[0] + '-' + c[1], v = st.notes[k] = st.notes[k] || [0, 0]; v[ok ? 0 : 1]++; };
     const make = () => { const a = []; while (a.length < n) { const c = pool[Math.floor(Math.random() * pool.length)]; const p = a[a.length - 1]; if (pool.length > 1 && p && p[0] === c[0] && p[1] === c[1]) continue; a.push(c); } return a; };
     const big = c => `<span>${c[0]}<small>струна</small></span>` + (c[1] ? `<span>${c[1]}<small>лад</small></span>` : '');
     el.innerHTML = `<p class="say">${s.text}</p>${micNote()}
@@ -213,9 +214,10 @@ ${s.check ? `<div><h3 style="margin-top:0">Перевір себе</h3><p class=
       stop(); $('bc').textContent = '✓'; $('bn').innerHTML = '&nbsp;'; $('qb').style.width = '0'; dots();
       const need = n - R.limit(n), t = T(); let ch = '';
       const setT = v => { st.blindT = { ...(st.blindT || {}), [key]: v }; St.save(); };
-      if (onTime === n && t > 2) { setT(t - 1); ch = ` Наступного разу дам менше часу: ${t - 1} с.`; }
+      if (s.T) {} else if (onTime === n && t > 2) { setT(t - 1); ch = ` Наступного разу дам менше часу: ${t - 1} с.`; }
       else if (onTime < n / 2 && t < 10) { setT(t + 1); ch = ` Наступного разу дам більше часу: ${t + 1} с.`; }
       St.log({ k: 'blind', bk: key, on: onTime, n, err, T: t });
+      if (s.onEnd) s.onEnd(onTime, n, err);
       if (onTime >= need) { say(`Вчасно ${onTime} з ${n}, промахів ${err}.${ch}`, 'ok'); o.pass('ok'); }
       else say(`Вчасно ${onTime} з ${n}, треба ${need}.${ch} Натисни «Ще раз»: точність спершу, швидкість прийде.`, 'bad');
       $('go').textContent = 'Ще раз';
@@ -234,10 +236,10 @@ ${s.check ? `<div><h3 style="margin-top:0">Перевір себе</h3><p class=
         onNote(mid, near, cnt) {
           if (!run || i >= list.length) return false;
           const [sv, fv] = list[i], r = C.judge(mid, sv, fv);
-          if (r.ok && cnt >= 4) { const ok = !hint && (performance.now() - t0) / 1000 <= T(); if (ok) onTime++; E.cue('ok'); say(ok ? 'Влучив!' : 'Правильно, але не вчасно.', ok ? 'ok' : 'mut'); i++; next(); return true; }
+          if (r.ok && cnt >= 4) { mark(list[i], true); const ok = !hint && (performance.now() - t0) / 1000 <= T(); if (ok) onTime++; E.cue('ok'); say(ok ? 'Влучив!' : 'Правильно, але не вчасно.', ok ? 'ok' : 'mut'); i++; next(); return true; }
           if (!r.ok && cnt >= 8) {
             const w = Object.keys(OPEN).find(k => OPEN[k] === near && +k !== sv);
-            err++; E.cue('bad'); miss();
+            err++; mark(list[i], false); E.cue('bad'); miss();
             say(!fv && w ? `Це струна ${w}, а треба ${sv}: на ${Math.abs(w - sv)} ${w > sv ? 'тонше' : 'товще'}.` : r.text, 'bad');
             return true;
           }

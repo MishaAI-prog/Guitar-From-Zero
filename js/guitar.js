@@ -174,7 +174,9 @@ ${st.ear ? `<p class="small mut">Остання перевірка: ${st.ear.day
     return { app: 'gitara-z-nulya-rezultaty', name: String(name || 'Я').slice(0, 30), day: St.day(), total: Math.round(Object.values(d).reduce((a, b) => a + b, 0) / 60), week: Math.round(last7 / 60), streak: St.streak(), lessons: Object.keys(st.done).length, warm: st.warmBpm, changes: best, game: gameRec(),
       stars: Object.values(st.best || {}).reduce((a, b) => a + (b.s || 0), 0), star3: Object.values(st.best || {}).filter(b => b.s === 3).length,
       les: Object.fromEntries(Object.entries(st.best || {}).map(([k, v]) => [k, v.s])),
-      loop: Object.values(st.loop || {}).reduce((a, v) => Math.max(a, v.best || 0), 0) };
+      loop: Object.values(st.loop || {}).reduce((a, v) => Math.max(a, v.best || 0), 0),
+      sloop: Object.values(st.sloop || {}).reduce((a, v) => Math.max(a, v.best || 0), 0),
+      wk: (P => { const { task, me } = P.week(); return { w: me.w, id: task.id, v: me.v, e: me.e }; })(window.Practice) };
   }
   function cmpRow(t, a, b) { const w = typeof a === 'number' && typeof b === 'number' ? (a > b ? 0 : a < b ? 1 : -1) : -1; return `<tr><th>${t}</th><td>${w === 0 ? '<b>' + U.esc(a) + ' 🏆</b>' : U.esc(a)}</td><td>${w === 1 ? '<b>' + U.esc(b) + ' 🏆</b>' : U.esc(b)}</td></tr>`; }
   function diary(el) {
@@ -214,7 +216,14 @@ ${st.ear ? `<p class="small mut">Остання перевірка: ${st.ear.day
       const m = mine(st.myName), num = x => typeof x === 'number' && isFinite(x) ? x : 0;
       $('fc').innerHTML = `<table class="cmp" style="margin-top:14px"><tr><th></th><th>${U.esc(m.name)}</th><th>${U.esc(String(o.name || 'Друг').slice(0, 30))}</th></tr>
 ${cmpRow('Хвилин за 7 днів', m.week, num(o.week))}${cmpRow('Хвилин усього', m.total, num(o.total))}${cmpRow('Днів поспіль', m.streak, num(o.streak))}${cmpRow('Уроків пройдено', m.lessons, num(o.lessons))}${cmpRow('Темп розминки', m.warm, num(o.warm))}${cmpRow('Зірок у грі', m.game.stars, num(o.game && o.game.stars))}${cmpRow('Найбільше очок у грі', m.game.best, num(o.game && o.game.best))}${cmpRow('Серія «без кінця»', m.game.streak, num(o.game && o.game.streak))}
-${cmpRow('Зірок за уроки', m.stars, num(o.stars))}${cmpRow('Уроків на ★★★', m.star3, num(o.star3))}${cmpRow('Мелодія по колу: найшвидший чистий темп', m.loop, num(o.loop))}
+${cmpRow('Зірок за уроки', m.stars, num(o.stars))}${cmpRow('Уроків на ★★★', m.star3, num(o.star3))}${cmpRow('Мелодія по колу: найшвидший чистий темп', m.loop, num(o.loop))}${cmpRow('Пісня по колу: найшвидший чистий темп', m.sloop, num(o.sloop))}
+${(() => { // Виклик тижня: порівнюю, лише якщо в друга той самий тиждень і завдання
+  const t = window.Practice.WEEK.find(x => x.id === m.wk.id), ow = o.wk && typeof o.wk === 'object' ? o.wk : null;
+  const txt = (v, e) => v < 0 ? 'не пробував' : t.blind ? `${v} з 12${e ? `, промахів ${e}` : ''}` : `${v} змін`;
+  if (!ow || ow.w !== m.wk.w || ow.id !== m.wk.id) return `<tr><th>Виклик тижня: ${U.esc(t.t)}</th><td>${txt(m.wk.v, m.wk.e)}</td><td>${ow ? 'інший тиждень: хай збереже файл заново' : 'старий файл: хай оновиться'}</td></tr>`;
+  const a = m.wk.v, b = num(ow.v), ae = m.wk.e, be = num(ow.e), w = a > b || (a === b && ae < be) ? 0 : b > a || (a === b && be < ae) ? 1 : -1;
+  return `<tr><th>Виклик тижня: ${U.esc(t.t)}</th><td>${w === 0 ? '<b>' + txt(a, ae) + ' 🏆</b>' : txt(a, ae)}</td><td>${w === 1 ? '<b>' + txt(b, be) + ' 🏆</b>' : txt(b, be)}</td></tr>`;
+})()}
 ${cmpRow('Найкращі переходи', m.changes.map(x => x.join(': ')).join(', ') || '—', Array.isArray(o.changes) ? o.changes.slice(0, 3).map(x => String(x).slice(0, 20)).join(', ') || '—' : '—')}</table>
 ${(() => { // рейтинг по уроках: у кого більше зірок за кожен урок
       const ol = o.les && typeof o.les === 'object' ? o.les : {}, S = n => n ? '★'.repeat(n) + '☆'.repeat(3 - n) : '—';

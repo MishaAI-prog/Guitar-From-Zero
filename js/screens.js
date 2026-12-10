@@ -43,6 +43,7 @@
     reviewList().filter(id => !warm || id !== warm[0].id).forEach(id => { const l = byId(id), q = st.done[id] === 'ok' ? quickStep(l) : null; t.push({ type: 'review', l, i: practiceStep(l), s: q, t: q ? 'Повторення на час' : 'Повторення', why: l.t + (st.done[id] === 'self' ? ' · перевірю слухом' : '') }); });
     const mp = minutePair();
     if (mp) t.push({ type: 'minute', a: mp.p[0], b: mp.p[1], t: 'Хвилина переходів', why: `${mp.p[0]} ↔ ${mp.p[1]}` + (mp.v ? ` · твій рекорд ${mp.v.best}` : ' · перший раз') });
+    if (st.done.blindS) { const b = window.Practice.dayBlind(); t.push({ type: 'blind', s: { text: 'Відведи очі від грифа. Я називаю ' + (b.frets ? 'струну й лад' : 'струну') + ', ти граєш. Де частіше помиляєшся, те буде частіше.', blind: b.pool, n: 10, bk: 'day' }, t: 'Хвилина наосліп', why: b.weak ? 'частіше тренуємо: ' + b.weak : b.frets ? 'струни й лади' : 'відкриті струни' }); }
     const n = nextLesson();
     if (n) t.push({ type: 'lesson', l: n, t: stepsDone(n) ? 'Продовжити урок' : 'Новий урок', why: n.t });
     return t;
@@ -68,6 +69,7 @@ ${p.length ? '<button class="main big" id="startS">Почати заняття</
 ${(() => { const w = St.week(); return `<p class="small" style="margin:14px 0 0">🎯 Ціль тижня: <b>${w.done} з ${w.need}</b> днів по ${st.goalMin} хв${w.done >= w.need ? ' - виконано!' : ''} <span class="mut">(«Моя гітара» → «Щоденник»)</span></p>`; })()}
 <div class="stats" style="margin-top:18px"><div class="stat"><b>${doneN}<small style="font-size:16px"> / ${L.length}</small></b><span>уроків пройдено</span></div><div class="stat"><b>${St.streak()}</b><span>днів поспіль</span></div><div class="stat"><b>${U.mins(st.days[St.day()])}</b><span>хвилин гри сьогодні</span></div></div>
 ${self ? `<p class="small mut" style="margin-top:12px">◐ ${self} уроків пройдено без перевірки слухом. Вони повертатимуться в повторення, поки я не почую, що виходить.</p>` : ''}</div></div>
+<div style="margin-top:16px">${window.Practice ? window.Practice.weekLine() : ''}</div>
 <div class="grid" style="margin-top:16px">
 <div class="card"><p class="eyebrow">Чесно</p><p>Я чую ноти, акорди й ритм, але <b>не бачу рук</b>. Тому в уроках є пункти «перевір сам». Найкраще для постави: 1-2 уроки з живим учителем на початку.</p></div>
 <div class="card"><p class="eyebrow">Пальці</p><p>Кінчики пальців спершу болять: шкіра звикає за 2-4 тижні. Грай короткими підходами. <b>Сильний біль, біль у зап'ясті чи оніміння: зупинись.</b></p><p class="small mut">Джерело: ${U.srcLinks(SRC, ['pain'])}</p></div></div>`;
@@ -101,7 +103,7 @@ ${self ? `<p class="small mut" style="margin-top:12px">◐ ${self} уроків 
         return;
       }
       const s = x.s ? x.s : x.type === 'tune' ? { text: 'Спершу налаштуємо гітару. Струни щодня трохи розстроюються, і тоді навіть правильна гра звучить неправильно.', tuner: true } : x.l.steps[x.i];
-      body.innerHTML = `<h2>${x.t}</h2><p class="mut">${esc(x.why)}</p><div class="card" id="stp" style="margin-top:14px"></div><div class="nav"><span class="why" id="why"></span>${x.type === 'review' ? '<button id="skipR">Пропустити</button>' : ''}${strumHint(s)}<button class="main big" id="nextB" disabled>Далі →</button></div>`;
+      body.innerHTML = `<h2>${x.t}</h2><p class="mut">${esc(x.why)}</p><div class="card" id="stp" style="margin-top:14px"></div><div class="nav"><span class="why" id="why"></span>${x.type === 'review' || x.type === 'blind' ? '<button id="skipR">Пропустити</button>' : ''}${strumHint(s)}<button class="main big" id="nextB" disabled>Далі →</button></div>`;
       let res = null;
       const o = {
         gate(open, why) { $('nextB').disabled = !open && !res; $('why').textContent = open || res ? '' : why || ''; },
@@ -116,7 +118,8 @@ ${self ? `<p class="small mut" style="margin-top:12px">◐ ${self} уроків 
         if (x.type === 'review') { St.log({ k: 'review', id: x.l.id, ok: res === 'ok' ? 1 : 0, quick: x.s ? 1 : 0 }); R.grade(st.rep, x.l.id, res === 'ok', today()); if (res === 'ok' && st.done[x.l.id] === 'self') st.done[x.l.id] = 'ok'; St.save(); }
         k++; show();
       };
-      if ($('skipR')) $('skipR').onclick = () => { St.log({ k: 'review', id: x.l.id, ok: 0, skip: 1 }); R.grade(st.rep, x.l.id, false, today()); St.save(); k++; show(); };
+      if ($('skipR') && x.type === 'blind') $('skipR').onclick = () => { k++; show(); };
+      else if ($('skipR')) $('skipR').onclick = () => { St.log({ k: 'review', id: x.l.id, ok: 0, skip: 1 }); R.grade(st.rep, x.l.id, false, today()); St.save(); k++; show(); };
     }
     function finish(early) {
       if (clean) { clean(); clean = null; }
@@ -286,8 +289,8 @@ ${stages.map(sg => { const ls = L.filter(l => l.stage === sg), d = ls.filter(l =
     const P = window.Practice;
     el.innerHTML = `<h2>Тюнер і метроном</h2><div class="tabs" id="tt"></div><div id="toolB"></div>`;
     let clean = null;
-    const pick = t => { if (clean) clean(); clean = null; E.listen(null); E.quiet(); clean = ({ tuner: tunerTab, metro: metroTab, chords: chordsTab, band: bandTab, switch: P.switchTab, loop: P.loopTab, blind: P.blindTab, warm: P.warmTab, guess: P.guessTab, rhythm: P.rhythmTab, fret: P.notesTab })[t]($('toolB')); };
-    U.tabs($('tt'), [['tuner', 'Тюнер'], ['metro', 'Метроном'], ['loop', 'Мелодія по колу'], ['chords', 'Акорди'], ['switch', 'Переходи акордів'], ['warm', 'Розминка'], ['rhythm', 'Ритм'], ['fret', 'Ноти на грифі'], ['blind', 'Наосліп'], ['guess', 'Вгадай на слух'], ['band', 'Гра з гуртом']], tab || 'tuner', pick);
+    const pick = t => { if (clean) clean(); clean = null; E.listen(null); E.quiet(); clean = ({ tuner: tunerTab, metro: metroTab, chords: chordsTab, band: bandTab, switch: P.switchTab, loop: P.loopTab, sloop: P.songLoopTab, blind: P.blindTab, warm: P.warmTab, guess: P.guessTab, rhythm: P.rhythmTab, fret: P.notesTab })[t]($('toolB')); };
+    U.tabs($('tt'), [['tuner', 'Тюнер'], ['metro', 'Метроном'], ['loop', 'Мелодія по колу'], ['sloop', 'Пісня по колу'], ['chords', 'Акорди'], ['switch', 'Переходи акордів'], ['warm', 'Розминка'], ['rhythm', 'Ритм'], ['fret', 'Ноти на грифі'], ['blind', 'Наосліп'], ['guess', 'Вгадай на слух'], ['band', 'Гра з гуртом']], tab || 'tuner', pick);
     pick(tab || 'tuner');
     return () => { if (clean) clean(); };
   };
