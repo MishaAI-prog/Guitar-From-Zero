@@ -7,7 +7,7 @@
   const FING = ['', 'вказівний', 'середній', 'безіменний', 'мізинець'];
   const shape = n => CH[n].map((f, i) => [6 - i, f, FG[n][i]]).filter(x => x[1] >= 0);
   const desc = ([s, f, p]) => `струна ${s}, ` + (f ? `лад ${f}${p ? ', ' + FING[p] + ' палець' : ''}` : 'відкрита');
-  const kindOf = s => s.tuner ? 'tuner' : s.notes ? 'notes' : s.quick ? 'quick' : s.strum ? 'strum' : s.rhythm ? 'rhythm' : s.pattern ? 'pattern' : s.band ? 'band' : 'read';
+  const kindOf = s => s.tuner ? 'tuner' : s.notes ? 'notes' : s.blind ? 'blind' : s.quick ? 'quick' : s.strum ? 'strum' : s.rhythm ? 'rhythm' : s.pattern ? 'pattern' : s.band ? 'band' : 'read';
   const practical = s => kindOf(s) !== 'read' && kindOf(s) !== 'band';
   const MIRROR = { sit: 'sit', lap: 'sit', thumb: 'thumb', press: 'press', pick: 'pick' };
 
@@ -182,6 +182,73 @@ ${s.check ? `<div><h3 style="margin-top:0">Перевір себе</h3><p class=
     $('hint').onclick = () => { if (run) showHint(); };
     dots(); say(E.on ? 'Натисни «Старт», коли будеш готовий.' : 'Щоб я перевірив, увімкни слух.', 'mut');
     o.gate(false, 'Зіграй акорди вчасно, і кнопка «Далі» відкриється');
+    return stop;
+  }
+
+  // ---------- наосліп ----------
+  // s.blind: набір місць [струна, лад], s.n: скільки разів. Гриф і табулатуру сховано: видно лише «струна, лад».
+  // Чи людина справді не дивиться, я не бачу; рахую лише те, що почув, і чи встиг за відведений час (st.blindT[s.bk]).
+  function blind(el, s, o) {
+    const pool = s.blind, n = s.n || 10, key = s.bk || 'x', OPEN = { 1: 64, 2: 59, 3: 55, 4: 50, 5: 45, 6: 40 };
+    let list = [], i = 0, onTime = 0, err = 0, t0 = 0, hint = false, timer = 0, run = false;
+    const T = () => (st.blindT || {})[key] || 5;
+    const make = () => { const a = []; while (a.length < n) { const c = pool[Math.floor(Math.random() * pool.length)]; const p = a[a.length - 1]; if (pool.length > 1 && p && p[0] === c[0] && p[1] === c[1]) continue; a.push(c); } return a; };
+    const big = c => `<span>${c[0]}<small>струна</small></span>` + (c[1] ? `<span>${c[1]}<small>лад</small></span>` : '');
+    el.innerHTML = `<p class="say">${s.text}</p>${micNote()}
+<div class="grid"><div class="card" style="text-align:center"><p class="eyebrow">Не дивись на гриф: дивись сюди</p><div class="bigchord blindT" id="bc">?</div><p class="mut" id="bn">&nbsp;</p>
+<div class="qbar"><i id="qb"></i></div><p class="mut" id="nx">${n} разів · на кожен ${T()} с</p><div class="dots" id="dt" style="justify-content:center"></div></div>
+<div class="board" id="brd" hidden></div></div>${fbHtml}
+<div class="row"><button id="go" class="main big">Старт</button><button id="hint" class="b2" disabled><b>Підказка</b><small>показати на грифі</small></button><span class="grow"></span>${selfBtn(o.pass).html}</div>
+<p class="unsure">Я не бачу, чи ти дивишся на руки. Це чесна гра з собою: можна навіть заплющити очі.</p>`;
+    selfBtn(o.pass).bind();
+    const dots = () => { $('dt').innerHTML = list.map((x, k) => `<i class="${k < i ? 'd' : k === i ? 'c' : ''}"></i>`).join(''); };
+    const showHint = () => { hint = true; $('brd').hidden = false; $('brd').innerHTML = A.board([list[i]], list[i], false); };
+    const stop = () => { run = false; clearInterval(timer); E.listen(null); if ($('go')) $('go').disabled = false; if ($('hint')) $('hint').disabled = true; };
+    function next() {
+      if (i >= list.length) return end();
+      const c = list[i]; hint = false; t0 = performance.now(); $('brd').hidden = true;
+      $('bc').innerHTML = big(c); $('bn').textContent = (c[1] ? '' : 'відкрита, ') + 'нота ' + C.nameOf(C.midiAt(c[0], c[1])); $('nx').textContent = `${i + 1} з ${list.length}`; dots();
+    }
+    function end() {
+      stop(); $('bc').textContent = '✓'; $('bn').innerHTML = '&nbsp;'; $('qb').style.width = '0'; dots();
+      const need = n - R.limit(n), t = T(); let ch = '';
+      const setT = v => { st.blindT = { ...(st.blindT || {}), [key]: v }; St.save(); };
+      if (onTime === n && t > 2) { setT(t - 1); ch = ` Наступного разу дам менше часу: ${t - 1} с.`; }
+      else if (onTime < n / 2 && t < 10) { setT(t + 1); ch = ` Наступного разу дам більше часу: ${t + 1} с.`; }
+      St.log({ k: 'blind', bk: key, on: onTime, n, err, T: t });
+      if (onTime >= need) { say(`Вчасно ${onTime} з ${n}, промахів ${err}.${ch}`, 'ok'); o.pass('ok'); }
+      else say(`Вчасно ${onTime} з ${n}, треба ${need}.${ch} Натисни «Ще раз»: точність спершу, швидкість прийде.`, 'bad');
+      $('go').textContent = 'Ще раз';
+    }
+    $('go').onclick = () => {
+      if (!E.on) return say('Спершу увімкни слух угорі.', 'bad');
+      list = make(); i = 0; onTime = 0; err = 0; run = true; $('go').disabled = true; $('hint').disabled = false; say('', 'mut'); next();
+      timer = setInterval(() => {
+        if (!run || !$('qb')) return;
+        const left = Math.max(0, 1 - (performance.now() - t0) / 1000 / T());
+        $('qb').style.width = (left * 100) + '%'; $('qb').classList.toggle('late', left < 0.3);
+        if (left === 0 && !hint) { showHint(); say('Час минув. Ось де це на грифі: подивись, зіграй і далі знову наосліп.', 'mut'); }
+      }, 100);
+      E.listen({
+        expect: () => run && i < list.length ? C.midiAt(list[i][0], list[i][1]) : null,
+        onNote(mid, near, cnt) {
+          if (!run || i >= list.length) return false;
+          const [sv, fv] = list[i], r = C.judge(mid, sv, fv);
+          if (r.ok && cnt >= 4) { const ok = !hint && (performance.now() - t0) / 1000 <= T(); if (ok) onTime++; E.cue('ok'); say(ok ? 'Влучив!' : 'Правильно, але не вчасно.', ok ? 'ok' : 'mut'); i++; next(); return true; }
+          if (!r.ok && cnt >= 8) {
+            const w = Object.keys(OPEN).find(k => OPEN[k] === near && +k !== sv);
+            err++; E.cue('bad'); miss();
+            say(!fv && w ? `Це струна ${w}, а треба ${sv}: на ${Math.abs(w - sv)} ${w > sv ? 'тонше' : 'товще'}.` : r.text, 'bad');
+            return true;
+          }
+          return false;
+        },
+        onUnsure() { say('Чую кілька струн одразу. Заглуши зайві й зачепи одну. Помилкою не рахую.', 'mut'); }
+      });
+    };
+    $('hint').onclick = () => { if (run) showHint(); };
+    say(E.on ? 'Натисни «Старт», відведи очі від грифа й грай те, що бачиш тут.' : 'Щоб я перевірив, увімкни слух.', 'mut');
+    o.gate(false, 'Пройди вправу, і кнопка «Далі» відкриється');
     return stop;
   }
 
@@ -405,7 +472,7 @@ ${[-50, -25, 0, 25, 50].map(c => { const a = (c * 1.4 - 90) * Math.PI / 180; ret
   // o: { pass(result), gate(open, why), onNext, keys }
   function mount(el, s, o) {
     const k = kindOf(s);
-    return ({ read, notes, strum, quick, rhythm, pattern, band, tuner })[k](el, s, o);
+    return ({ read, notes, blind, strum, quick, rhythm, pattern, band, tuner })[k](el, s, o);
   }
   window.Steps = { mount, kindOf, practical, shape, desc, FING, tuner, pattern };
 })();

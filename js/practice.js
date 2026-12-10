@@ -233,6 +233,29 @@ ${micNote()}
     return () => { clearTimeout(wait); E.listen(null); };
   }
 
+  // ---------- Наосліп: струни й лади, не дивлячись на гриф ----------
+  // Той самий крок, що в уроках «Струни наосліп» і «Лади наосліп», але без кінця: «Ще раз» скільки хочеш.
+  const ALLF = [[1,0],[1,1],[1,3],[2,0],[2,1],[2,3],[3,0],[3,2],[4,0],[4,2],[4,3],[5,0],[5,2],[5,3],[6,0],[6,1],[6,3]];
+  const BL = {
+    S6: ['Відкриті струни', [[6,0],[5,0],[4,0],[3,0],[2,0],[1,0]], 'Струна 6 - найтовща, від неї рахуй.'],
+    Fall: ['Вивчені ноти (лади 0-3)', ALLF, 'Вказівний на 1-му ладу, середній на 2-му, безіменний на 3-му.'],
+    F05: ['Лади 0-5 на всіх струнах', [1, 2, 3, 4, 5, 6].flatMap(s => [0, 1, 2, 3, 4, 5].map(f => [s, f])), 'Бічні точки на краї грифа: лади 3 і 5.']
+  };
+  function blindTab(el) {
+    let k = 'S6', clean = null;
+    el.innerHTML = `<div class="card"><h3 style="margin-top:0">Наосліп</h3>
+<p>Я називаю струну (і лад), ти граєш, <b>не дивлячись на гриф</b>. Не встиг - покажу. Вийшло все вчасно - наступного разу дам менше часу. Порада з джерела: повільно, точність спершу, можна із заплющеними очима. ${U.srcLinks(SRC, ['blind', 'inlay'])}</p>
+<div class="row"><label>Що тренуємо <select id="bs">${Object.entries(BL).map(([id, v]) => `<option value="${id}">${v[0]}</option>`).join('')}</select></label></div></div><div id="bw" style="margin-top:14px"></div>`;
+    const mount = () => {
+      if (clean) clean(); const b = BL[k];
+      clean = window.Steps.mount($('bw'), { text: b[2], blind: b[1], n: 12, bk: k }, { pass() {}, gate() {} });
+      const sb = $('selfB'); if (sb) sb.hidden = true;
+    };
+    $('bs').onchange = () => { k = $('bs').value; mount(); };
+    mount();
+    return () => { if (clean) clean(); };
+  }
+
   // ---------- Мелодія по колу: сама повторюється й прискорюється ----------
   // Одна нота на одне клацання. Коло вийшло (9 з 10 нот вчасно) - наступне на 5 швидше; два кола поспіль погано - на 5 повільніше.
   // Рахую лише ноти, які почув у своє клацання (± пів удару). Нот, яких не почув, не вигадую.
@@ -306,5 +329,5 @@ ${micNote()}
     return () => stop();
   }
 
-  window.Practice = { loopTab, switchTab, warmTab, guessTab, latencyBox, rhythmTab, notesTab };
+  window.Practice = { blindTab, loopTab, switchTab, warmTab, guessTab, latencyBox, rhythmTab, notesTab };
 })();
