@@ -18,6 +18,13 @@
   const look = () => { document.documentElement.dataset.theme = st.theme; $('themeB').lastElementChild.textContent = st.theme === 'dark' ? 'Світла тема' : 'Темна тема'; };
   $('themeB').onclick = () => { st.theme = st.theme === 'dark' ? 'light' : 'dark'; St.save(); look(); };
   look();
+  // Розмір: більші літери й кнопки на сторінці (меню зліва не міняється), щоб читати з гітарою в руках, на відстані.
+  const Z = [[1, 'звичайний'], [1.2, 'великий'], [1.4, 'дуже великий']];
+  const zoom = () => { document.body.style.setProperty('--z', st.zoom); document.body.classList.toggle('zm', st.zoom > 1); $('zoomB').lastElementChild.textContent = 'Розмір: ' + Z.find(z => z[0] === st.zoom)[1]; };
+  const setZoom = d => { const i = Z.findIndex(z => z[0] === st.zoom), j = d === 0 ? (i + 1) % Z.length : Math.max(0, Math.min(Z.length - 1, i + d)); if (Z[j][0] === st.zoom && d !== 0) return; st.zoom = Z[j][0]; St.save(); zoom(); dispatchEvent(new Event('resize')); };
+  $('zoomB').onclick = () => setZoom(0);
+  addEventListener('keydown', e => { if (!e.ctrlKey || e.altKey) return; if (e.key === '+' || e.key === '=') { e.preventDefault(); setZoom(1); } else if (e.key === '-' || e.key === '_') { e.preventDefault(); setZoom(-1); } else if (e.key === '0') { e.preventDefault(); st.zoom = 1; St.save(); zoom(); } });
+  zoom();
   // довідка
   $('helpB').onclick = () => { $('help').showModal(); $('help').scrollTop = 0; }; // відкривати з початку, а не там, де кнопка «Зрозуміло»
   $('helpX').onclick = () => $('help').close();

@@ -16,7 +16,7 @@
 <p>Вибери два акорди. Натисни «Старт» і хвилину перемикайся між ними: <b>один удар по кожному акорду</b>. Я рахую лише ті акорди, які почув правильно. Мета: близько 60 за хвилину (один за секунду), але спершу важливо, щоб акорд звучав чисто.</p>
 <p class="small mut">Порада: знайди палець, який не зрушує з місця або рухається найменше, і переставляй решту пальців разом. Якщо в пісні якийсь перехід важкий, тренуй саме його. Джерела: ${U.srcLinks(SRC, ['omc', 'omc2'])}</p>
 ${micNote()}
-<div class="row"${opt ? ' hidden' : ''}><label>Перший <select id="sa">${names.map(x => `<option>${x}</option>`).join('')}</select></label><label>Другий <select id="sb">${names.map(x => `<option>${x}</option>`).join('')}</select></label></div></div>
+<div class="row"${opt && opt.onEnd ? ' hidden' : ''}><label>Перший <select id="sa">${names.map(x => `<option>${x}</option>`).join('')}</select></label><label>Другий <select id="sb">${names.map(x => `<option>${x}</option>`).join('')}</select></label></div></div>
 <div class="grid" style="margin-top:14px"><div class="card" style="text-align:center"><p class="eyebrow">Зараз грай</p><div class="bigchord" id="sw">${a}</div>
 <div class="tnote" id="sc">0</div><p class="mut" id="st">60 секунд</p><button class="main big" id="sg">▶ Старт</button><p class="small mut" id="sbest"></p></div>
 <div><div class="board" id="sbA"></div><div class="board" id="sbB"></div></div></div><div id="sfb" class="fb mut"></div>`;
@@ -380,19 +380,21 @@ ${micNote()}
   // Одна нота на одне клацання. Коло вийшло (9 з 10 нот вчасно) - наступне на 5 швидше; два кола поспіль погано - на 5 повільніше.
   // Рахую лише ноти, які почув у своє клацання (± пів удару). Нот, яких не почув, не вигадую.
   const MEL_STAGES = ['Перші звуки', 'Мелодія', 'Святкові мелодії', 'Рок'];
-  const melodies = () => window.Course.LESSONS.filter(l => MEL_STAGES.includes(l.stage)).map(l => {
+  const melodies = () => [...window.Course.LESSONS.filter(l => MEL_STAGES.includes(l.stage)).map(l => {
     const ns = l.steps.filter(s => s.notes && !s.chord); if (!ns.length) return null;
     return { id: l.id, t: l.t, notes: ns.reduce((a, b) => b.notes.length > a.notes.length ? b : a).notes };
-  }).filter(Boolean);
-  function loopTab(el) {
-    const M = melodies(); let mel = M[0], seg = 'all', notes = [], bpm = 60, run = null, fails = 0, loops = 0, top = 0, cur = -1, hit = [], start = 0;
+  }).filter(Boolean),
+  // Перебір пальцями (урок «Перебір»): кожен акорд - окреме коло, p i m a m i двічі. Ліва рука тримає акорд увесь час.
+  ...window.Course.LESSONS.filter(l => l.stage === 'Перебір').flatMap(l => l.steps.filter(s => s.fp).map(s => ({ id: 'fp' + s.fp, t: 'Перебір ' + s.fp + ' (p i m a m i)', notes: s.notes })))];
+  function loopTab(el, pre) {
+    const M = melodies(); let mel = M.find(m => m.id === pre) || M[0], seg = 'all', notes = [], bpm = 60, run = null, fails = 0, loops = 0, top = 0, cur = -1, hit = [], start = 0;
     const segs = m => { const o = [['all', 'Уся мелодія (' + m.notes.length + ' нот)']]; if (m.notes.length > 10) for (let i = 0; i < m.notes.length; i += 8) o.push([String(i), `Ноти ${i + 1}-${Math.min(m.notes.length, i + 8)}`]); return o; };
     const key = () => mel.id + ':' + seg;
     const rec = () => (st.loop || {})[key()];
     el.innerHTML = `<div class="card"><h3 style="margin-top:0">Мелодія по колу</h3>
 <p>Вибери мелодію й натисни «Старт». Я рахую 4 клацання, потім мелодія йде <b>по колу</b>: одна нота на одне клацання, без зупинок. Коли коло виходить чисто (9 з 10 нот вчасно), наступне буде трохи швидше. Двічі поспіль не вийшло: сповільню. Грай, доки не натиснеш «Стоп».</p>
 ${micNote()}
-<div class="row"><label>Мелодія <select id="lm">${M.map((m, i) => `<option value="${i}">${esc(m.t)}</option>`).join('')}</select></label><label>Шматок <select id="ls"></select></label></div></div>
+<div class="row"><label>Мелодія <select id="lm">${M.map((m, i) => `<option value="${i}"${m === mel ? ' selected' : ''}>${esc(m.t)}</option>`).join('')}</select></label><label>Шматок <select id="ls"></select></label></div></div>
 <div class="card" style="margin-top:14px;text-align:center"><div class="row" style="justify-content:center;gap:28px"><div><p class="eyebrow" style="margin:0">Темп</p><div class="tnote" id="lb">60</div></div><div><p class="eyebrow" style="margin:0">Коло</p><div class="tnote" id="lc">0</div></div></div>
 <p class="mut" id="lp">Натисни «Старт».</p><div class="scroll" id="lt"></div>
 <div class="row" style="justify-content:center"><button class="main big" id="lg">▶ Старт</button><button id="ld" class="b2"><b>Послухати</b><small>як звучить у цьому темпі</small></button></div>

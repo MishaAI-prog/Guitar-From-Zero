@@ -55,7 +55,7 @@ ${s.check ? `<div><h3 style="margin-top:0">Перевір себе</h3><p class=
       const c = list[i];
       const m = c && C.midiAt(c[0], c[1]);
       $('hud').innerHTML = (c ? `<div class="hud" style="--k:var(--c${c[0]})"><div><small>Зіграй ноту</small><div class="num">${C.nameOf(m)}</div><div class="nm">${C.fullName(m).match(/\((.*)\)/)[1]}</div></div>
-<dl><div><dt>Струна</dt><dd>${c[0]}</dd></div><div><dt>Лад</dt><dd>${c[1] || 'відкрита'}</dd></div><div><dt>Палець</dt><dd>${c[1] ? FING[c[2]] || 'будь-який' : 'не тисни'}</dd></div><div><dt>Я чую</dt><dd id="hear">—</dd></div></dl></div>` : '<div class="hud" style="--k:var(--c4)"><div class="num">✓</div><div class="nm">Усе зіграно</div></div>')
+<dl>${s.pima ? `<div><dt>Права рука</dt><dd>${{ 3: 'i', 2: 'm', 1: 'a' }[c[0]] || 'p'}</dd></div>` : ''}<div><dt>Струна</dt><dd>${c[0]}</dd></div><div><dt>Лад</dt><dd>${c[1] || 'відкрита'}</dd></div><div><dt>Палець</dt><dd>${c[1] ? FING[c[2]] || 'будь-який' : 'не тисни'}</dd></div><div><dt>Я чую</dt><dd id="hear">—</dd></div></dl></div>` : '<div class="hud" style="--k:var(--c4)"><div class="num">✓</div><div class="nm">Усе зіграно</div></div>')
         + `<div class="dots">${list.map((x, k) => `<i class="${k < i ? 'd' : k === i ? 'c' : ''}"></i>`).join('')}</div>`;
       $('brd').innerHTML = A.board(list, hl || c || null, chord);
       const from = Math.max(0, Math.min(i - 4, list.length - 14)), part = list.slice(from, from + 14);
@@ -300,7 +300,7 @@ ${s.check ? `<div><h3 style="margin-top:0">Перевір себе</h3><p class=
         else if (late.length >= 2) tips.push('Здебільшого запізнюєшся: бий разом із клацанням, а не після нього.');
         if (miss.length >= 2) tips.push('Деяких ударів я не почув: бий трохи сильніше.');
         if (extra > 1) tips.push('Були зайві удари: один удар на одне клацання.');
-        St.log({ k: 'rhythm', sub, ok: ok, bpm });
+        St.log({ k: 'rhythm', sub, ok: ok, n: count, bpm });
         let sp = '';
         if (r.ok) { fails = 0; if (lvl() < 2) { setLvl(lvl() + 1); sp = ' Наступного разу трохи пришвидшимо.'; } }
         else if (++fails >= 2 && lvl() > 0) { fails = 0; setLvl(lvl() - 1); sp = ' Трохи сповільнюю.'; }

@@ -358,3 +358,16 @@ body.host.full #closeX{display:inline-flex;margin-right:calc(8px - var(--gut))}
 .pwBox{margin:8px 0 2px}.pwBox .seg{display:flex;gap:6px;flex-wrap:wrap;max-width:420px}.pwBox .seg button{flex:1;min-width:120px}.pwBox .seg button.on{background:var(--a);color:var(--on);border-color:var(--a);font-weight:700}.pwBox small{display:block;margin-top:6px}
 .tgrps{display:flex;flex-wrap:wrap;gap:10px 22px;margin-bottom:14px}.tgrp{display:flex;flex-direction:column;gap:4px;min-width:0}.tgrp>small{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--m)}.tgrp .tabs{margin:0}
 details.stage>summary{list-style:none;cursor:pointer}details.stage>summary::-webkit-details-marker{display:none}details.stage>summary h3::before{content:"▸";display:inline-block;margin-right:8px;transition:transform .15s;color:var(--m)}details.stage[open]>summary h3::before{transform:rotate(90deg)}.contB{margin:6px 0 18px}
+/* Розмір («гітара в руках»): збільшуємо сторінку й смугу слуху, меню зліва лишається як є. */
+main,header.ear{zoom:var(--z,1)}
+/* Мій прогрес */
+.wk-list{display:grid;gap:12px;margin-top:14px}
+.wkI{display:flex;gap:16px;align-items:center;flex-wrap:wrap}.wkI .grow{flex:1;min-width:240px}
+.wkB{display:flex;gap:8px;flex-wrap:wrap}
+.chart{width:100%;height:auto;display:block;overflow:visible}
+.chart .cg{stroke:var(--line);stroke-width:1}.chart .cgoal{stroke:var(--ok);stroke-width:1.5;stroke-dasharray:6 5}
+.chart .ct{fill:var(--m);font:12.5px var(--body)}.chart .cv{fill:var(--t);font-weight:600}
+.chart .cl{fill:none;stroke:var(--amb);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+.chart .cp{fill:var(--amb);stroke:var(--s1);stroke-width:2}.chart .cb{fill:var(--amb)}
+/* Збільшена сторінка вужча, ніж бачать @media: двоколонкові блоки ставимо в одну колонку. */
+.zm .hero,.zm .tun,.zm .mir,.zm .vis,.zm .rdg{grid-template-columns:minmax(0,1fr)}

@@ -13,7 +13,7 @@ const file = all[0].f, st = all[0].o;
 if (st.v !== 3 || st.app === 'gitara-z-nulya-rezultaty') { console.log('Це не файл прогресу програми.'); process.exit(1); }
 
 const byId = id => K.LESSONS.find(l => l.id === id);
-const title = id => (byId(id) || { t: id }).t;
+const title = id => (byId(id) || { t: /^fp/.test(id) ? 'Перебір ' + id.slice(2) : id }).t;
 const day = n => { const d = new Date(); d.setDate(d.getDate() - n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const mins = s => Math.round((s || 0) / 60);
 const days = st.days || {}, sumDays = n => [...Array(n)].reduce((a, _, i) => a + (days[day(i)] || 0), 0);

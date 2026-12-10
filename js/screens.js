@@ -70,11 +70,13 @@ ${(() => { const w = St.week(); return `<p class="small" style="margin:14px 0 0"
 <div class="stats" style="margin-top:18px"><div class="stat"><b>${doneN}<small style="font-size:16px"> / ${L.length}</small></b><span>уроків пройдено</span></div><div class="stat"><b>${St.streak()}</b><span>днів поспіль</span></div><div class="stat"><b>${U.mins(st.days[St.day()])}</b><span>хвилин гри сьогодні</span></div></div>
 ${self ? `<p class="small mut" style="margin-top:12px">◐ ${self} уроків пройдено без перевірки слухом. Вони повертатимуться в повторення, поки я не почую, що виходить.</p>` : ''}</div></div>
 <div style="margin-top:16px">${window.Practice ? window.Practice.weekLine() : ''}</div>
+${window.Progress && Progress.todayLine() ? `<div style="margin-top:16px">${Progress.todayLine()}</div>` : ''}
 <div class="grid" style="margin-top:16px">
 <div class="card"><p class="eyebrow">Чесно</p><p>Я чую ноти, акорди й ритм, але <b>не бачу рук</b>. Тому в уроках є пункти «перевір сам». Найкраще для постави: 1-2 уроки з живим учителем на початку.</p></div>
 <div class="card"><p class="eyebrow">Пальці</p><p>Кінчики пальців спершу болять: шкіра звикає за 2-4 тижні. Грай короткими підходами. <b>Сильний біль, біль у зап'ясті чи оніміння: зупинись.</b></p><p class="small mut">Джерело: ${U.srcLinks(SRC, ['pain'])}</p></div></div>`;
     if ($('startS')) $('startS').onclick = () => U.go('session');
     el.querySelectorAll('[data-g]').forEach(b => { b.onclick = () => { const [a, t] = b.dataset.g.split(':'); U.go(a, t); }; });
+    el.querySelectorAll('[data-a]').forEach(b => { b.onclick = () => U.go(b.dataset.a, b.dataset.b); });
   };
 
   // ---------- Заняття ----------
@@ -304,15 +306,18 @@ ${stages.map(sg => { const ls = L.filter(l => l.stage === sg), d = ls.filter(l =
       ['Грати', [['sloop', 'Пісня по колу'], ['loop', 'Мелодія по колу'], ['chords', 'Акорди'], ['band', 'Гра з гуртом']]]];
     el.innerHTML = `<h2>Тюнер і вправи</h2><div class="tgrps">${G.map(([g, ts]) => `<div class="tgrp"><small>${g}</small><div class="tabs">${ts.map(([k, t]) => `<button data-t="${k}">${t}</button>`).join('')}</div></div>`).join('')}</div><div id="toolB"></div>`;
     let clean = null;
-    const pick = t => {
+    // tab може мати уточнення після двокрапки: 'switch:Em-Am' (пара акордів), 'loop:fpAm' (яка мелодія). Це зі сторінки «Мій прогрес».
+    const [tab0, sub] = String(tab || '').split(':');
+    const pick = (t, arg) => {
       if (clean) clean(); clean = null; E.listen(null); E.quiet();
       el.querySelectorAll('.tgrps [data-t]').forEach(x => x.classList.toggle('on', x.dataset.t === t));
       if (st.toolTab !== t) { st.toolTab = t; St.save(); }
-      clean = ({ tuner: tunerTab, metro: metroTab, chords: chordsTab, band: bandTab, switch: P.switchTab, loop: P.loopTab, sloop: P.songLoopTab, blind: P.blindTab, warm: P.warmTab, guess: P.guessTab, rhythm: P.rhythmTab, fret: P.notesTab })[t]($('toolB'));
+      clean = ({ tuner: tunerTab, metro: metroTab, chords: chordsTab, band: bandTab, switch: P.switchTab, loop: P.loopTab, sloop: P.songLoopTab, blind: P.blindTab, warm: P.warmTab, guess: P.guessTab, rhythm: P.rhythmTab, fret: P.notesTab })[t]($('toolB'), arg);
     };
     el.querySelectorAll('.tgrps [data-t]').forEach(b => { b.onclick = () => pick(b.dataset.t); });
     const ok = k => G.some(([, ts]) => ts.some(x => x[0] === k));
-    pick(ok(tab) ? tab : ok(st.toolTab) ? st.toolTab : 'tuner');
+    const arg = !sub ? undefined : tab0 === 'switch' ? (([a, b]) => CH[a] && CH[b] ? { a, b } : undefined)(sub.split('-')) : sub;
+    pick(ok(tab0) ? tab0 : ok(st.toolTab) ? st.toolTab : 'tuner', ok(tab0) ? arg : undefined);
     return () => { if (clean) clean(); };
   };
   function tunerTab(el) {

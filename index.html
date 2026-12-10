@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <!-- Програма нічого не надсилає й не завантажує з інтернету. Посилання на джерела відкриваються лише за твоїм кліком. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: blob:; media-src blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
-<title>Гітара з нуля</title><link rel="stylesheet" href="style.css?v=72"></head><body>
+<title>Гітара з нуля</title><link rel="stylesheet" href="style.css?v=73"></head><body>
 <aside>
   <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3C32 3 38 9 36 17 34 26 25 37 20 37S6 26 4 17C2 9 8 3 20 3Z" fill="#f0b54f"/><path d="M14 10v18M20 9v22M26 10v18" stroke="#141413" stroke-width="2.4"/></svg><h1>Гітара з нуля<small>Yamaha Pacifica 012</small></h1></div>
   <nav>
@@ -11,6 +11,7 @@
     <button data-go="course"><svg viewBox="0 0 24 24"><path d="M3 5c4-1 7 0 9 2 2-2 5-3 9-2v14c-4-1-7 0-9 2-2-2-5-3-9-2ZM12 7v14"/></svg><span>Курс<small>усі уроки по порядку</small></span></button>
     <button data-go="game"><svg viewBox="0 0 24 24"><path d="M3 7h18M3 12h18M3 17h18"/><rect x="13" y="5" width="5" height="4" rx="1.5"/><rect x="7" y="10" width="5" height="4" rx="1.5"/><path d="M5 4v16"/></svg><span>Гра<small>ноти летять по струнах</small></span></button>
     <button data-go="tools"><svg viewBox="0 0 24 24"><path d="M3 18a9 9 0 0 1 18 0M12 18l4-8"/></svg><span>Тюнер і вправи<small>тюнер, метроном, тренажери</small></span></button>
+    <button data-go="progress"><svg viewBox="0 0 24 24"><path d="M3 20h18M5 16l4-5 4 3 6-8M19 6h-4M19 6v4"/></svg><span>Мій прогрес<small>слабкі місця й графік</small></span></button>
     <button data-go="guitar"><svg viewBox="0 0 24 24"><path d="M21 3l-9 9M18 2l4 4M12.5 8.5c-2-2-4 0-5 1.5s-5 1-5 5A6.5 6.5 0 0 0 9 21.5c4 0 3.5-4 5-5s3.5-3 1.5-5M9 15h.1"/></svg><span>Моя гітара<small>підключення і слух</small></span></button>
     <button data-go="songs"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm11-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg><span>Мої пісні<small>вчити свою музику</small></span></button>
   </nav>
@@ -19,6 +20,7 @@
     <button id="newsB"><svg viewBox="0 0 24 24"><path d="M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5Z"/></svg><span>Що нового</span></button>
     <button id="updS" class="updB"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg><span>Перевірити оновлення</span></button>
     <button id="nyB" hidden><svg viewBox="0 0 24 24"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9 4l3 2 3-2M9 20l3-2 3 2"/></svg><span>Вимкнути сніг</span></button>
+    <button id="zoomB" title="Більші літери й кнопки, щоб читати з гітарою в руках (Ctrl + / Ctrl −)"><svg viewBox="0 0 24 24"><path d="M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14ZM20 20l-4-4M8 11h6M11 8v6"/></svg><span>Розмір: звичайний</span></button>
     <button id="themeB"><svg viewBox="0 0 24 24"><path d="M20 14A8 8 0 1 1 10 4a6.5 6.5 0 0 0 10 10Z"/></svg><span>Світла тема</span></button>
     <button id="fullB"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>На весь екран (F11)</span></button>
     <button id="quitB" class="fs-only"><svg viewBox="0 0 24 24"><path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 17l-5-5 5-5M5 12h11"/></svg><span>Вийти з програми</span></button>
@@ -49,6 +51,7 @@
     <dt>Курс</dt><dd>Усі 33 уроки по порядку. Можна повернутись до пройденого.</dd>
     <dt>Гра</dt><dd>«Ноти летять»: нота чекає на лінії, поки ти її не зіграєш. Рівні з уроків.</dd>
     <dt>Тюнер і вправи</dt><dd>Налаштувати струни, метроном, тренажери (наосліп, переходи, ритм) і гра: пісня й мелодія по колу, гра з гуртом.</dd>
+    <dt>Мій прогрес</dt><dd>Слабкі місця (що я частіше чую неправильно) з кнопкою «Потренувати» і графік: як змінюються твої результати по днях.</dd>
     <dt>Моя гітара</dt><dd>Підключення, що я чую зараз, перевірка слуху, запис звуку для перевірки.</dd>
     <dt>Мої пісні</dt><dd>Додати свою пісню (табулатура, MIDI або запис) і вчити її.</dd>
   </dl>
@@ -60,7 +63,7 @@
     <li><div><b>Програма не бачить твоїх рук.</b><br><span class="mut">Тому в уроках є пункти «перевір сам». Чесно постав галочки, краще перед дзеркалом або камерою.</span></div></li>
     <li><div><b>Якщо програма не впевнена, вона так і каже.</b><br><span class="mut">Тоді це не рахується ні як правильно, ні як помилка. Зіграй ще раз чіткіше.</span></div></li>
   </ol>
-  <p class="mut small">Клавіші: пробіл — послухати зразок, Enter — далі, F11 — на весь екран.</p>
+  <p class="mut small">Клавіші: пробіл — послухати зразок, Enter — далі, F11 — на весь екран, Ctrl + і Ctrl − — більші чи менші літери (кнопка «Розмір» зліва).</p>
   <div class="row"><button class="main" id="helpX">Зрозуміло</button></div>
 </dialog>
 <dialog id="news" aria-labelledby="nT">
@@ -70,9 +73,9 @@
   <div class="row dfoot"><button class="main" id="newsX">Зрозуміло</button></div>
 </dialog>
 <div id="toast" role="status" hidden></div>
-<script src="engine/core.js?v=72"></script><script src="js/course.js?v=72"></script><script src="engine/song.js?v=72"></script><script src="engine/string.js?v=72"></script>
-<script src="engine/review.js?v=72"></script><script src="engine/band.js?v=72"></script><script src="engine/wav.js?v=72"></script>
-<script src="art/pacifica.js?v=72"></script><script src="art/art.js?v=72"></script><script src="art/hands.js?v=72"></script><script src="art/thumb.js?v=72"></script><script src="art/live.js?v=72"></script><script src="art/mirror.js?v=72"></script>
-<script src="js/store.js?v=72"></script><script src="js/ear.js?v=72"></script><script src="js/sound.js?v=72"></script><script src="js/ui.js?v=72"></script><script src="js/news.js?v=72"></script><script src="js/steps.js?v=72"></script>
-<script src="js/screens.js?v=72"></script><script src="js/practice.js?v=72"></script><script src="js/guitar.js?v=72"></script><script src="js/songs.js?v=72"></script><script src="js/game.js?v=72"></script><script src="js/winter.js?v=72"></script><script src="js/app.js?v=72"></script>
+<script src="engine/core.js?v=73"></script><script src="js/course.js?v=73"></script><script src="engine/song.js?v=73"></script><script src="engine/string.js?v=73"></script>
+<script src="engine/review.js?v=73"></script><script src="engine/band.js?v=73"></script><script src="engine/wav.js?v=73"></script>
+<script src="art/pacifica.js?v=73"></script><script src="art/art.js?v=73"></script><script src="art/hands.js?v=73"></script><script src="art/thumb.js?v=73"></script><script src="art/live.js?v=73"></script><script src="art/mirror.js?v=73"></script>
+<script src="js/store.js?v=73"></script><script src="js/ear.js?v=73"></script><script src="js/sound.js?v=73"></script><script src="js/ui.js?v=73"></script><script src="js/news.js?v=73"></script><script src="js/steps.js?v=73"></script>
+<script src="js/screens.js?v=73"></script><script src="js/practice.js?v=73"></script><script src="js/guitar.js?v=73"></script><script src="js/songs.js?v=73"></script><script src="js/game.js?v=73"></script><script src="js/progress.js?v=73"></script><script src="js/winter.js?v=73"></script><script src="js/app.js?v=73"></script>
 </body></html>
