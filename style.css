@@ -371,3 +371,7 @@ main,header.ear{zoom:var(--z,1)}
 .chart .cp{fill:var(--amb);stroke:var(--s1);stroke-width:2}.chart .cb{fill:var(--amb)}
 /* Збільшена сторінка вужча, ніж бачать @media: двоколонкові блоки ставимо в одну колонку. */
 .zm .hero,.zm .tun,.zm .mir,.zm .vis,.zm .rdg{grid-template-columns:minmax(0,1fr)}
+.wkD{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 14px;margin:10px 0 0;font-size:15px}
+.wkD dt{color:var(--m);font-size:13.5px;padding-top:1px}.wkD dd{margin:0}.wkD .flist{margin:4px 0 0}
+@media(max-width:700px){.wkD{grid-template-columns:minmax(0,1fr)}.wkD dd{margin-bottom:6px}}
+.zm .wkD{grid-template-columns:minmax(0,1fr)}
