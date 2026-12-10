@@ -284,22 +284,35 @@ ${starsBox(l, rt, rec)}
     const n = nextLesson(), stages = [...new Set(L.map(l => l.stage))];
     el.innerHTML = `<p class="eyebrow">Курс з нуля · ${L.filter(l => st.done[l.id]).length} з ${L.length} уроків</p><h2>Усі уроки</h2>
 <p class="mut" style="max-width:70ch">Найкраще йти по порядку, тоді все потрібне вже буде вивчено. Підсвічений урок наступний. Пісні відкриваються, коли вивчиш їхні акорди. Акорди пісень підібрали люди на сайтах-джерелах, тож слухай оригінал.</p>
-${stages.map(sg => { const ls = L.filter(l => l.stage === sg), d = ls.filter(l => st.done[l.id]).length; return `<section class="stage"><h3>${esc(sg)} <small>${d} з ${ls.length}</small></h3><div class="grid3">${ls.map(l => {
+${n ? `<button class="main big contB" data-l="${n.id}">▶ Продовжити: ${esc(n.t)}</button>` : ''}
+${stages.map(sg => { const ls = L.filter(l => l.stage === sg), d = ls.filter(l => st.done[l.id]).length, all = d === ls.length; return `<details class="stage" data-sg="${esc(sg)}" data-all="${all ? 1 : 0}"${!all || st.openStg[sg] ? ' open' : ''}><summary><h3>${esc(sg)} <small>${all ? '✓ усі пройдено' : d + ' з ' + ls.length}</small></h3></summary><div class="grid3">${ls.map(l => {
       const lk = locked(l), dn = st.done[l.id], part = !dn && stepsDone(l);
       const bs = (st.best || {})[l.id], tag = bs ? `<span class="tag ok" title="Найкращий захід: помилок ${bs.e}, ${fmtD(bs.d)}">${STARS(bs.s)}</span>` : dn === 'ok' ? '<span class="tag ok">✓ пройдено</span>' : dn === 'self' ? '<span class="tag warn">◐ без перевірки</span>' : lk.length ? '<span class="tag">🔒</span>' : part ? `<span class="tag warn">${part} з ${l.steps.length}</span>` : '';
       return `<button class="les ${l === n ? 'next' : ''} ${lk.length ? 'lock' : ''}" data-l="${l.id}"><div class="th">${window.Thumb(l)}<span class="st">${tag}</span></div><div class="tx"><b>${esc(l.t)}</b><span>${lk.length ? 'Відкриється після: ' + lk.map(x => esc(byId(x).t)).join(', ') : esc(l.goal || '')}</span></div></button>`;
-    }).join('')}</div></section>`; }).join('')}`;
+    }).join('')}</div></details>`; }).join('')}`;
+    // Пройдені розділи згорнуті; що розгорнув сам - запам'ятовую.
+    el.querySelectorAll('details.stage').forEach(d => { d.ontoggle = () => { const sg = d.dataset.sg; if (d.dataset.all !== '1') return; if (d.open) st.openStg[sg] = 1; else delete st.openStg[sg]; St.save(); }; });
     el.querySelectorAll('[data-l]').forEach(b => { b.onclick = () => { const l = byId(b.dataset.l); if (locked(l).length) return U.toast('Спершу пройди: ' + locked(l).map(x => byId(x).t).join(', ') + '. Без цих акордів пісню не зіграти.'); U.go('lesson', l.id); }; });
   };
 
-  // ---------- Тюнер і метроном ----------
+  // ---------- Тюнер і вправи ----------
   U.screens.tools = (el, tab) => {
     const P = window.Practice;
-    el.innerHTML = `<h2>Тюнер і метроном</h2><div class="tabs" id="tt"></div><div id="toolB"></div>`;
+    // Вкладки згруповано: що налаштувати, що потренувати, що пограти. Остання відкрита запам'ятовується.
+    const G = [['Налаштувати', [['tuner', 'Тюнер'], ['metro', 'Метроном']]],
+      ['Тренажери', [['blind', 'Наосліп'], ['fret', 'Ноти на грифі'], ['switch', 'Переходи акордів'], ['warm', 'Розминка'], ['rhythm', 'Ритм'], ['guess', 'Вгадай на слух']]],
+      ['Грати', [['sloop', 'Пісня по колу'], ['loop', 'Мелодія по колу'], ['chords', 'Акорди'], ['band', 'Гра з гуртом']]]];
+    el.innerHTML = `<h2>Тюнер і вправи</h2><div class="tgrps">${G.map(([g, ts]) => `<div class="tgrp"><small>${g}</small><div class="tabs">${ts.map(([k, t]) => `<button data-t="${k}">${t}</button>`).join('')}</div></div>`).join('')}</div><div id="toolB"></div>`;
     let clean = null;
-    const pick = t => { if (clean) clean(); clean = null; E.listen(null); E.quiet(); clean = ({ tuner: tunerTab, metro: metroTab, chords: chordsTab, band: bandTab, switch: P.switchTab, loop: P.loopTab, sloop: P.songLoopTab, blind: P.blindTab, warm: P.warmTab, guess: P.guessTab, rhythm: P.rhythmTab, fret: P.notesTab })[t]($('toolB')); };
-    U.tabs($('tt'), [['tuner', 'Тюнер'], ['metro', 'Метроном'], ['loop', 'Мелодія по колу'], ['sloop', 'Пісня по колу'], ['chords', 'Акорди'], ['switch', 'Переходи акордів'], ['warm', 'Розминка'], ['rhythm', 'Ритм'], ['fret', 'Ноти на грифі'], ['blind', 'Наосліп'], ['guess', 'Вгадай на слух'], ['band', 'Гра з гуртом']], tab || 'tuner', pick);
-    pick(tab || 'tuner');
+    const pick = t => {
+      if (clean) clean(); clean = null; E.listen(null); E.quiet();
+      el.querySelectorAll('.tgrps [data-t]').forEach(x => x.classList.toggle('on', x.dataset.t === t));
+      if (st.toolTab !== t) { st.toolTab = t; St.save(); }
+      clean = ({ tuner: tunerTab, metro: metroTab, chords: chordsTab, band: bandTab, switch: P.switchTab, loop: P.loopTab, sloop: P.songLoopTab, blind: P.blindTab, warm: P.warmTab, guess: P.guessTab, rhythm: P.rhythmTab, fret: P.notesTab })[t]($('toolB'));
+    };
+    el.querySelectorAll('.tgrps [data-t]').forEach(b => { b.onclick = () => pick(b.dataset.t); });
+    const ok = k => G.some(([, ts]) => ts.some(x => x[0] === k));
+    pick(ok(tab) ? tab : ok(st.toolTab) ? st.toolTab : 'tuner');
     return () => { if (clean) clean(); };
   };
   function tunerTab(el) {
