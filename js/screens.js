@@ -102,7 +102,7 @@ ${self ? `<p class="small mut" style="margin-top:12px">◐ ${self} уроків 
         $('nextB').onclick = $('skipR').onclick = () => { k++; show(); };
         return;
       }
-      const s = x.s ? x.s : x.type === 'tune' ? { text: 'Спершу налаштуємо гітару. Струни щодня трохи розстроюються, і тоді навіть правильна гра звучить неправильно.', tuner: true } : x.l.steps[x.i];
+      const s = x.s ? x.s : x.type === 'tune' ? { text: 'Спершу налаштуємо гітару. Струни щодня трохи розстроюються, і тоді навіть правильна гра звучить неправильно.', tuner: true } : pwOf(x.l, x.l.steps[x.i]);
       body.innerHTML = `<h2>${x.t}</h2><p class="mut">${esc(x.why)}</p><div class="card" id="stp" style="margin-top:14px"></div><div class="nav"><span class="why" id="why"></span>${x.type === 'review' || x.type === 'blind' ? '<button id="skipR">Пропустити</button>' : ''}${strumHint(s)}<button class="main big" id="nextB" disabled>Далі →</button></div>`;
       let res = null;
       const o = {
@@ -197,6 +197,13 @@ ${n ? `<p>Наступного разу: <b>${esc(n.t)}</b></p>` : ''}<p class="
   const bestLine = l => { const b = (st.best || {})[l.id]; return b ? `<p class="best">🏆 Найкращий захід: <b class="stars">${STARS(b.s)}</b> · помилок ${b.e}${b.t ? ' · ' + fmtT(b.t) : ''} · ${fmtD(b.d)}</p>` : ''; };
 
   // ---------- Програвач уроку ----------
+  // Пісня пауер-акордами (st.pw): ті самі кроки, лише акорди замінено на E5, A5…
+  const pwOf = (l, s) => st.pw && l.song ? window.Course.pwStep(s) : s;
+  function pwBox(l) {
+    if (!l.song) return '';
+    return `<div class="pwBox"><div class="seg"><button data-pw="0" class="${st.pw ? '' : 'on'}">Звичайні акорди</button><button data-pw="1" class="${st.pw ? 'on' : ''}">⚡ Пауер-акорди</button></div>
+<small class="mut">${st.pw ? `Пауер-акорд - лише 2-3 товсті струни, решту не зачіпай. Найкраще звучить зі звуком «Рок».${st.done.power2 ? '' : ' Форми вчимо в уроці «Пауер-акорди на слух».'}` : 'Повні акорди, б\'єш по всіх потрібних струнах.'}</small></div>`;
+  }
   function player(el, l, opt) {
     let i = opt.step !== undefined ? opt.step : firstOpen(l), clean = null;
     const att = { err: 0, t: 0, ok: new Set(), t0: 0 }, onMiss = () => { att.err++; };
@@ -205,14 +212,15 @@ ${n ? `<p>Наступного разу: <b>${esc(n.t)}</b></p>` : ''}<p class="
       if (clean) { clean(); clean = null; }
       stopAuto(); E.onAnyHit = null;
       E.listen(null); E.quiet();
-      const s = l.steps[i], k = key(l, i), had = st.pass[k]; window.curLesson = l; att.t0 = performance.now();
-      el.innerHTML = `<div class="lhead"><div class="grow"><p class="eyebrow">${esc(l.stage)}${l.by ? ' · ' + esc(l.by) : ''}</p><h2>${esc(l.t)}</h2><p class="mut">${esc(l.goal || '')}</p>${bestLine(l)}${window.Sound ? Sound.tipLine(l) : ''}</div>
+      const s = pwOf(l, l.steps[i]), k = key(l, i), had = st.pass[k]; window.curLesson = l; att.t0 = performance.now();
+      el.innerHTML = `<div class="lhead"><div class="grow"><p class="eyebrow">${esc(l.stage)}${l.by ? ' · ' + esc(l.by) : ''}</p><h2>${esc(l.t)}</h2><p class="mut">${esc(l.goal || '')}</p>${pwBox(l)}${bestLine(l)}${window.Sound ? Sound.tipLine(l) : ''}</div>
 ${opt.session ? '' : '<button id="toCourse" class="ghost">← Усі уроки</button>'}</div>
 <div class="steps">${l.steps.map((_, j) => { const p = st.pass[key(l, j)]; return `<i class="${j === i ? 'c' : p === 'self' ? 'u' : p ? 'd' : ''}" title="Крок ${j + 1}"></i>`; }).join('')}</div>
 <div class="card" id="stp"></div>
 <div class="nav"><button id="prevB" ${i ? '' : 'disabled'}>← Назад</button><span class="why" id="why"></span>${strumHint(s)}${had && Steps.practical(s) ? '<button id="skipS" class="ghost" title="Цей крок ти вже проходив. Без гри зірок за урок не буде.">Пропустити крок</button>' : ''}<button class="main big" id="nextB">${i + 1 < l.steps.length ? 'Далі →' : 'Завершити урок'}</button></div>
 <p class="src">Крок ${i + 1} з ${l.steps.length} · Джерела: ${U.srcLinks(SRC, l.src)}</p>`;
       if ($('toCourse')) $('toCourse').onclick = () => U.go('course');
+      el.querySelectorAll('[data-pw]').forEach(b => { b.onclick = () => { st.pw = b.dataset.pw === '1'; St.save(); show(); }; });
       let res = null;
       const o = {
         // На кроках «грай» «Далі» відкривається лише після гри саме зараз (навіть якщо крок пройдено раніше): так видно, де треба грати.

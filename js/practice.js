@@ -272,11 +272,11 @@ ${micNote()}
   function songLoopTab(el) {
     const SG = window.Course.LESSONS.filter(l => l.song);
     let sg = SG[0], seq = [], bpm = 60, run = null, fails = 0, loops = 0, top = 0, cur = -1, beat = -1, hit = [], start = 0;
-    const B = 4, rec = () => (st.sloop || {})[sg.id];
+    const B = 4, rk = () => sg.id + (st.pw ? ':5' : ''), rec = () => (st.sloop || {})[rk()];
     el.innerHTML = `<div class="card"><h3 style="margin-top:0">Пісня по колу</h3>
 <p>Вибери пісню й натисни «Старт». Я рахую 4 клацання, потім акорди пісні йдуть <b>по колу</b>: на кожен акорд 4 клацання, бий униз на кожне. Коло вийшло чисто (9 з 10 акордів у свій такт) - наступне трохи швидше. Двічі поспіль не вийшло - сповільню. Грай, доки не натиснеш «Стоп».</p>
 ${micNote()}
-<div class="row"><label>Пісня <select id="sgS">${SG.map((l, i) => `<option value="${i}">${esc(l.t)}${l.by ? ' · ' + esc(l.by) : ''}</option>`).join('')}</select></label></div></div>
+<div class="row"><label>Пісня <select id="sgS">${SG.map((l, i) => `<option value="${i}">${esc(l.t)}${l.by ? ' · ' + esc(l.by) : ''}</option>`).join('')}</select></label><label class="chk"><input type="checkbox" id="sgP"${st.pw ? ' checked' : ''}> ⚡ Пауер-акорди (лише 2-3 товсті струни)</label></div></div>
 <div class="grid" style="margin-top:14px"><div class="card" style="text-align:center"><div class="row" style="justify-content:center;gap:28px"><div><p class="eyebrow" style="margin:0">Темп</p><div class="tnote" id="sb">60</div></div><div><p class="eyebrow" style="margin:0">Коло</p><div class="tnote" id="sc">0</div></div></div>
 <div class="bigchord" id="sch">—</div><p class="mut" id="snx">&nbsp;</p><div class="dots" id="sbt" style="justify-content:center"></div><div class="dots" id="sdt" style="justify-content:center;margin-top:8px"></div>
 <p class="mut" id="sp">Натисни «Старт».</p>
@@ -291,18 +291,19 @@ ${micNote()}
       $('sbd').innerHTML = A.board(window.Steps.shape(c), null, true); $('sb').textContent = bpm; $('sc').textContent = loops;
     };
     const recLine = () => { const r = rec(); $('sr').textContent = r && r.best ? `Твій рекорд: темп ${r.best} (${r.day}). Наступного разу почнемо з ${r.bpm}.` : 'Рекорду для цієї пісні ще немає. Почнемо повільно.'; };
-    function pick() { if (run) return; sg = SG[+$('sgS').value]; seq = [...sg.song, ...sg.song]; bpm = (rec() && rec().bpm) || 60; cur = -1; beat = -1; hit = []; loops = 0; paint(); recLine(); }
+    function pick() { if (run) return; sg = SG[+$('sgS').value]; const sq = st.pw ? sg.song.map(window.Course.toPw) : sg.song; seq = [...sq, ...sq]; bpm = (rec() && rec().bpm) || 60; cur = -1; beat = -1; hit = []; loops = 0; paint(); recLine(); }
     $('sgS').onchange = pick;
+    $('sgP').onchange = () => { if (run) { $('sgP').checked = !!st.pw; return; } st.pw = $('sgP').checked; St.save(); pick(); };
     const lat = () => (st.lat || 0) / 1000;
     function stop(msg) {
       if (run) { run.t.forEach(clearTimeout); run = null; }
-      E.listen(null); if (top) { St.log({ k: 'sloop', id: sg.id, top, loops }); top = 0; }
+      E.listen(null); if (top) { St.log({ k: 'sloop', id: rk(), top, loops }); top = 0; }
       if (!$('sg')) return; $('sg').textContent = '▶ Старт'; $('sgS').disabled = false; cur = -1; beat = -1; paint(); $('sp').textContent = 'Натисни «Старт».';
       if (msg) say('sfb', msg, 'mut');
     }
     function save(okBpm) {
-      st.sloop = st.sloop || {}; const r = st.sloop[sg.id] || { best: 0 }, best = Math.max(r.best || 0, okBpm || 0);
-      st.sloop[sg.id] = { bpm: best || bpm, best, day: St.day() }; St.save(); recLine();
+      st.sloop = st.sloop || {}; const r = st.sloop[rk()] || { best: 0 }, best = Math.max(r.best || 0, okBpm || 0);
+      st.sloop[rk()] = { bpm: best || bpm, best, day: St.day() }; St.save(); recLine();
     }
     function loop(t0, count) {
       const ac = E.audio, q = 60 / bpm, L = lat(), at = (t, f) => run.t.push(setTimeout(f, Math.max(0, (t - ac.currentTime + L) * 1000)));

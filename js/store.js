@@ -13,7 +13,7 @@
     notes: {},    // 'струна-лад' -> [вийшло, ні]
     ear: null,    // перевірка слуху: { day, ok }
     level: null,  // остання перевірка гучності: { day, ok }
-    gate: 0.004, boost: 'a', autoG: 1, vol: 0.9, theme: 'dark', dev: '', seen: false, skipSong: {}, tuneAuto: true, out: '', legendSeen: false, autoNext: true, gameEndless: false, mon: false, monVol: 1, newsSeen: '', t: 0, amp: 'clean', rev: false, lat: 0, oneMin: {}, guessLv: 'open', warmBpm: 60, myName: '', ny: true, cues: true, hint: true, bigHud: false, goalMin: 20, goalDays: 5, echo: false, chorus: false, bass: 0, treb: 0, ngate: true, rhLvl: {}, quickT: 6, blindT: {}, sloop: {}, wk: null, best: {},
+    gate: 0.004, boost: 'a', autoG: 1, vol: 0.9, theme: 'dark', dev: '', seen: false, skipSong: {}, tuneAuto: true, out: '', legendSeen: false, autoNext: true, gameEndless: false, mon: false, monVol: 1, newsSeen: '', t: 0, amp: 'clean', rev: false, lat: 0, oneMin: {}, guessLv: 'open', warmBpm: 60, myName: '', ny: true, cues: true, hint: true, bigHud: false, goalMin: 20, goalDays: 5, echo: false, chorus: false, bass: 0, treb: 0, ngate: true, rhLvl: {}, quickT: 6, blindT: {}, sloop: {}, wk: null, pw: false, best: {},
     uid: '',      // мітка саме цієї копії програми (щоб звіт про успіхи не сплутати з чужим)
     log: [],      // журнал спроб для звіту: { d: день, k: що, ... }, останні 500
     doneDay: {},  // урок -> день, коли вперше пройдено

@@ -355,3 +355,4 @@ body.ny main .card .card::before,body.ny .sndP::before{display:none}
 #closeX:hover{background:var(--bad);border-color:var(--bad);color:#fff}
 body.host.full #closeX{display:inline-flex;margin-right:calc(8px - var(--gut))}
 .blindT{display:flex;justify-content:center;gap:.7em}.blindT span{display:flex;flex-direction:column;align-items:center}.blindT small{font-size:.22em;font-weight:500;color:var(--mut);margin-top:.2em}
+.pwBox{margin:8px 0 2px}.pwBox .seg{display:flex;gap:6px;flex-wrap:wrap;max-width:420px}.pwBox .seg button{flex:1;min-width:120px}.pwBox .seg button.on{background:var(--a);color:var(--on);border-color:var(--a);font-weight:700}.pwBox small{display:block;margin-top:6px}
