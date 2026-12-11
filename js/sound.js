@@ -52,7 +52,7 @@
 <div class="seg" role="group" aria-label="Звук">${Object.keys(NAMES).map(k => `<button data-amp="${k}" title="${DESC[k]}">${NAMES[k]}</button>`).join('')}</div>
 <p class="small mut ampD" style="margin:4px 0 8px"></p>
 <div class="fxs">${FX.map(([k, n, d]) => `<label class="row" title="${d}"><input type="checkbox" data-k="${k}"> ${n} <span class="mut small">${d}</span></label>`).join('')}</div>
-<label class="row">Гучність <input type="range" data-k="monVol" min="0.25" max="8" step="0.25"> <output data-o="monVol"></output></label>
+<label class="row">Гучність <input type="range" data-k="monLvl" min="0.02" max="1" step="0.01"> <output data-o="monLvl"></output></label>
 <label class="row">Бас <input type="range" data-k="bass" min="-10" max="10" step="1"> <output data-o="bass"></output></label>
 <label class="row">Верх <input type="range" data-k="treb" min="-10" max="10" step="1"> <output data-o="treb"></output></label>
 <div class="sndTipBox"></div>
@@ -63,7 +63,7 @@
     r.querySelectorAll('[data-amp]').forEach(b => b.classList.toggle('on', b.dataset.amp === st.amp));
     const d = r.querySelector('.ampD'); if (d) d.textContent = DESC[st.amp] || '';
     r.querySelectorAll('input[data-k]').forEach(i => { const k = i.dataset.k; if (i.type === 'checkbox') i.checked = k === 'ngate' ? st.ngate !== false : !!st[k]; else i.value = st[k] || 0; });
-    r.querySelectorAll('output[data-o]').forEach(o => { const v = st[o.dataset.o] || 0; o.textContent = o.dataset.o === 'monVol' ? '×' + v : (v > 0 ? '+' : '') + v; });
+    r.querySelectorAll('output[data-o]').forEach(o => { const v = st[o.dataset.o] || 0; o.textContent = o.dataset.o === 'monLvl' ? Math.round(v * 100) + '%' : (v > 0 ? '+' : '') + v; });
     const box = r.querySelector('.sndTipBox'); if (box) { const l = cur(); box.innerHTML = l ? tipLine(l).replace('<p class="sndTip small">', '<p class="sndTip small" style="margin:10px 0 0">') : ''; }
   }
   function sync() {
@@ -79,7 +79,7 @@
     });
     r.addEventListener('input', e => {
       const i = e.target.closest('input[data-k]'); if (!i) return; const k = i.dataset.k;
-      if (k === 'mon') E().setMon(i.checked); else if (k === 'monVol') { E().setMonVol(+i.value); const g = $('monV'); if (g) g.value = i.value; } else E().setAmp({ [k]: i.type === 'checkbox' ? i.checked : +i.value });
+      if (k === 'mon') E().setMon(i.checked); else if (k === 'monLvl') { E().setMonVol(+i.value); const g = $('monV'); if (g) g.value = i.value; } else E().setAmp({ [k]: i.type === 'checkbox' ? i.checked : +i.value });
       sync();
     });
     syncRoot(r);

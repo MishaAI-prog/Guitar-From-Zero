@@ -66,16 +66,22 @@
     return t;
   }
 
-  // ---------- Сьогодні ----------
-  U.screens.today = el => {
-    const p = plan(), doneN = L.filter(l => st.done[l.id]).length, self = L.filter(l => st.done[l.id] === 'self').length;
+  // Список «Чи все готово». Оновлюється сам, коли вмикається слух або змінюється гучність входу.
+  function readyList() {
     const ear = st.ear && st.ear.ok === 6, lvl = st.level && st.level.ok;
     const ready = [
       [E.on, 'Слух увімкнено', E.on ? 'Я тебе чую.' : 'Натисни «Увімкнути слух» угорі.', E.on ? '' : '<button class="main cmic">Увімкнути</button>'],
-      [lvl, 'Гучність входу', lvl ? 'Остання перевірка: добре.' : 'Зіграй струну: угорі з\'явиться підказка про ручку GAIN.', ''],
+      [lvl, 'Гучність входу', lvl ? 'Остання перевірка: добре.' : st.level && st.level.low ? 'Тихо. Поки граєш, повертай ручку GAIN на коробочці вправо, доки угорі не буде «Гучність добра».' : st.level && st.level.loud ? 'Занадто гучно, звук хрипить. Поверни ручку GAIN на коробочці трохи вліво.' : 'Зіграй струну: угорі з\'явиться підказка про ручку GAIN.', ''],
       [ear, 'Слух перевірено на твоїй гітарі', ear ? 'Усі 6 струн почуто правильно (' + st.ear.day + ').' : 'Поки не перевірено. Без цього я можу помилятися.', ear ? '' : '<button data-g="guitar:ear">Перевірити</button>'],
       [St.tunedToday(), 'Струни налаштовано сьогодні', St.tunedToday() ? 'Так.' : st.done.tune ? 'Зробимо на початку заняття.' : 'Навчу в уроці «Налаштування».', '']
     ];
+    return ready.map(([ok, t, x, b]) => `<li class="${ok ? 'ok' : 'no'}"><span class="dot">${ok ? '✓' : '!'}</span><div><b>${t}</b><small>${x}</small></div>${b}</li>`).join('');
+  }
+  document.addEventListener('hear', () => { const u = document.getElementById('readyL'); if (!u) return; u.innerHTML = readyList(); u.querySelectorAll('[data-g]').forEach(x => { x.onclick = () => { const [a, t] = x.dataset.g.split(':'); U.go(a, t); }; }); });
+  // ---------- Сьогодні ----------
+  U.screens.today = el => {
+    const p = plan(), doneN = L.filter(l => st.done[l.id]).length, self = L.filter(l => st.done[l.id] === 'self').length;
+
     el.innerHTML = `<div class="hero">
 <div class="card today"><p class="eyebrow" style="color:#b7b2a6">${new Date().toLocaleDateString('uk-UA', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
 <h2>${p.length ? 'Сьогоднішнє заняття' : 'Курс пройдено!'}</h2>${window.Winter ? Winter.line() : ''}
@@ -83,7 +89,7 @@
 <ol class="plan">${p.map((x, i) => `<li><i>${i + 1}</i><b>${x.t}</b><small>${esc(x.why)}</small></li>`).join('')}</ol>
 ${p.length && gap() >= 3 ? `<p class="small" style="margin:0 0 10px">👋 Ти не грав ${U.nw(gap() - 1, 'day')}. Почнемо з повторення того, що вже виходило, а новий урок буде в кінці.</p>` : ''}
 ${p.length ? `<div class="row"><button class="main big" id="startS">Почати заняття</button>${plan(true).length && plan(true).length < p.length ? '<button class="big" id="shortS" title="Налаштування, розминка й одна вправа. Без нового уроку.">Тільки 5 хвилин</button>' : ''}</div>` : '<button class="main big" data-g="songs">Мої пісні</button>'}</div>
-<div class="card"><p class="eyebrow">Чи все готово</p><ul class="ready">${ready.map(([ok, t, x, b]) => `<li class="${ok ? 'ok' : 'no'}"><span class="dot">${ok ? '✓' : '!'}</span><div><b>${t}</b><small>${x}</small></div>${b}</li>`).join('')}</ul>
+<div class="card"><p class="eyebrow">Чи все готово</p><ul class="ready" id="readyL">${readyList()}</ul>
 ${(() => { const w = St.week(); return `<p class="small" style="margin:14px 0 0">🎯 Ціль тижня: <b>${w.done} з ${w.need}</b> днів по ${st.goalMin} хв${w.done >= w.need ? ' - виконано!' : ''} <button class="link" data-a="progress" data-b="diary">Щоденник</button></p>`; })()}
 <div class="stats" style="margin-top:18px"><div class="stat"><b>${doneN}<small style="font-size:16px"> / ${L.length}</small></b><span>уроків пройдено</span></div><div class="stat"><b>${St.streak()}</b><span>${U.w(St.streak(), 'day')} поспіль</span></div><div class="stat"><b>${U.mins(st.days[St.day()])}</b><span>${U.w(U.mins(st.days[St.day()]), 'min')} гри сьогодні</span></div></div>
 ${self ? `<p class="small mut" style="margin-top:12px">◐ ${U.nw(self, 'les')} пройдено без перевірки слухом. ${self === 1 ? 'Він повертатиметься' : 'Вони повертатимуться'} в повторення, поки я не почую, що виходить.</p>` : ''}</div></div>

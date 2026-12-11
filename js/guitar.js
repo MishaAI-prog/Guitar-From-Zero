@@ -51,7 +51,7 @@
 <li><div>Вище, у «Куди грати звук програми», вибери свої навушники. Якщо їх там двоє, бери той, де <b>Stereo</b> або «Навушники», а <b>не Hands-Free</b>: він звучить як телефон.</div></li>
 <li><div><label class="row"><input type="checkbox" id="monOn"> Чути гітару через програму</label></div></li>
 </ol>
-<label class="row" style="margin-top:6px">Гучність гітари в навушниках <input type="range" id="monV" min="0.25" max="8" step="0.25" value="${st.monVol}"></label>
+<label class="row" style="margin-top:6px">Гучність гітари в навушниках <input type="range" id="monV" min="0.02" max="1" step="0.01" value="${st.monLvl}"></label>
 <h4 style="margin:14px 0 6px">Звук у навушниках</h4><div id="sndHere"></div><p class="small mut">Те саме можна міняти з будь-якого екрана: кнопка «🎛 Звук» угорі.</p>
 <div class="note" id="monN"></div>
 <p class="small mut">Bluetooth завжди трохи запізнюється (зазвичай 0,15–0,3 с): звук буде чути трохи пізніше за удар. Для вчення нот і акордів це не заважає. У грі в ритм і з метрономом краще дротові навушники в гніздо PHONES на коробочці (там затримки немає). Якщо гітару береш через мікрофон ноутбука, вмикай це тільки в навушниках, бо через колонки буде свист. Програма нічого не змінює ні в Windows, ні на коробочці.</p></div>

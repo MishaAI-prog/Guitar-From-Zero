@@ -17,7 +17,7 @@
   // ---------- чути гітару через комп'ютер (наприклад, у Bluetooth-навушниках) ----------
   // Звук гітари йде лише з програми у вибраний вихід. Нічого в Windows чи на коробочці не змінюємо.
   // Обмежувач не дає звуку стати різко гучним (вуха в навушниках). Bluetooth завжди трохи запізнюється.
-  let mon = null, monOn = false, amp = null, gateT = 0;
+  let mon = null, outV = null, monOn = false, amp = null, gateT = 0;
   // Звук підсилювача (лише в навушниках через програму). Усе робить сама програма, нічого не завантажуємо.
   // Ланцюжок: глушник шуму -> підсилювач (викривлення) -> середина, бас, верх -> хорус, ехо, луна -> обмежувач гучності.
   // [підсилення перед, сила викривлення, верхні частоти, середина дБ, зріз басу перед викривленням Гц]
@@ -42,7 +42,7 @@
       if (!loud || st.ngate === false) { if (amp.gate.gain.value < 0.99) amp.gate.gain.setTargetAtTime(1, ac.currentTime, 0.01); return; }
       amp.gateAn.getFloatTimeDomainData(buf); let e = 0; for (let i = 0; i < buf.length; i++) e += buf[i] * buf[i];
       // поріг у тих самих одиницях, що й слух програми (звук уже підсилений), з поправкою на гучність навушників
-      const rms = Math.sqrt(e / buf.length), thr = Math.max(0.003, (st.gate || 0.004) * 1.3) * (st.monVol || 1);
+      const rms = Math.sqrt(e / buf.length), thr = Math.max(0.003, (st.gate || 0.004) * 1.3);
       if (rms > thr) amp.gate.gain.setTargetAtTime(1, ac.currentTime, 0.003); else amp.gate.gain.setTargetAtTime(0, ac.currentTime, 0.06);
     }, 20);
   }
@@ -64,12 +64,13 @@
     // хорус: коротка затримка, яку повільно «гойдає» генератор, звук ніби пливе
     const cho = G(0), cd = ac.createDelay(0.05), lfo = ac.createOscillator(), depth = G(0.0025); cd.delayTime.value = 0.014; lfo.frequency.value = 0.9;
     lfo.connect(depth); depth.connect(cd.delayTime); lfo.start();
-    mon = G(st.monVol);
+    // Гучність ставимо ПІСЛЯ підсилювача: перегруз стискає звук, тож зменшення перед ним майже нічого не міняє.
+    mon = G(1); outV = G(st.monLvl); outV.connect(lim);
     mon.connect(hp); hp.connect(gateAn); hp.connect(gate); gate.connect(pre); pre.connect(sh); sh.connect(lp); lp.connect(mid); mid.connect(bass); bass.connect(treb); treb.connect(post);
-    post.connect(lim);
-    post.connect(cv); cv.connect(wet); wet.connect(lim);
-    post.connect(echo); echo.connect(dl); dl.connect(dlf); dlf.connect(fb); fb.connect(dl); dlf.connect(lim);
-    post.connect(cho); cho.connect(cd); cd.connect(lim);
+    post.connect(outV);
+    post.connect(cv); cv.connect(wet); wet.connect(outV);
+    post.connect(echo); echo.connect(dl); dl.connect(dlf); dlf.connect(fb); fb.connect(dl); dlf.connect(outV);
+    post.connect(cho); cho.connect(cd); cd.connect(outV);
     lim.connect(ac.destination);
     amp = { hp, gate, gateAn, pre, sh, lp, mid, bass, treb, post, wet, echo, cho }; applyAmp(); gateLoop();
     return mon;
@@ -86,7 +87,7 @@
     monOn = want;
   }
   const setMon = on => { st.mon = !!on; St.save(); ctx(); applyMon(); document.dispatchEvent(new Event('sound')); };
-  const setMonVol = v => { st.monVol = v; St.save(); if (mon) mon.gain.value = v; };
+  const setMonVol = v => { st.monLvl = v; St.save(); if (outV) outV.gain.setTargetAtTime(v, ac.currentTime, 0.02); };
   // Скільки запізнюється звук від входу до навушників (мс), якщо браузер це знає.
   const delayMs = () => { if (!ac) return null; const o = ac.outputLatency || 0, b = ac.baseLatency || 0; return o || b ? Math.round((o + b) * 1000) : null; };
   const mute = sec => { if (ac) muteUntil = Math.max(muteUntil, ac.currentTime + sec); };
@@ -147,7 +148,7 @@
   function stop(msg) {
     session++; if (stream) stream.getTracks().forEach(t => t.stop()); if (src) src.disconnect();
     if (gain && monOn) { try { gain.disconnect(mon); } catch (e) {} } monOn = false;
-    stream = src = mono = an = an2 = an3 = gain = null; chs = []; ui.state(false); ui.level(0); ui.status(msg || 'Слух вимкнено: я тебе не чую', msg ? 'bad' : '');
+    stream = src = mono = an = an2 = an3 = gain = null; chs = []; ui.state(false); document.dispatchEvent(new Event('hear')); ui.level(0); ui.status(msg || 'Слух вимкнено: я тебе не чую', msg ? 'bad' : '');
   }
   async function start(id) {
     stop(); const mine = session; ctx();
@@ -170,7 +171,7 @@
       gain = ac.createGain(); gain.gain.value = st.boost === 'a' ? st.autoG : +st.boost;
       mono.connect(hp); hp.connect(gain); gain.connect(an); gain.connect(an2); gain.connect(an3);
       applyMon();
-      floor = 1; noise = 1; ui.state(true); ui.status('Я слухаю. Зіграй, і смужка рухатиметься', '');
+      floor = 1; noise = 1; ui.state(true); document.dispatchEvent(new Event('hear')); ui.status('Я слухаю. Зіграй, і смужка рухатиметься', '');
       const list = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
       if (mine !== session) return false;
       const cur = s.getAudioTracks()[0].getSettings().deviceId;
@@ -221,7 +222,7 @@
     if (now - lv.t <= 0.6) return;
     lv.t = 0; lv.end = now;
     const loud = lv.top > 0.95, low = !loud && lv.pk < st.gate * 5 && (st.boost !== 'a' || g >= 39);
-    st.level = { day: St.day(), ok: !loud && !low, loud, low }; St.save();
+    const was = st.level && st.level.ok; st.level = { day: St.day(), ok: !loud && !low, loud, low }; St.save(); if (was !== st.level.ok) document.dispatchEvent(new Event('hear'));
     ui.status(loud ? 'Занадто гучно, звук хрипить: поверни ручку GAIN на коробочці трохи вліво' : low ? 'Тихо: поверни ручку GAIN вправо або вибери вищу чутливість' : 'Гучність добра', loud || low ? 'bad' : 'ok', 5000);
   }
   function autoGain(v, now) {
