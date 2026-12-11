@@ -262,7 +262,7 @@
     floor = v < floor ? v : floor + (v - floor) * 0.25;
     if (onset) {
       if (nt.used !== null) { prevN = nt.used; prevAt = now; } // ця струна може ще дзвеніти після нового удару
-      onsetAt = now; heardAt = Date.now(); th = []; nt = { on: now, cand: null, n: 0, used: null, mix: 0, track: false };
+      onsetAt = now; heardAt = Date.now(); th = []; nt = { on: now, cand: null, n: 0, used: null, mix: 0, track: false, pre: floor };
       if (L && L.onHit) L.onHit(now);
       if (anyHit) anyHit(now);
       if (L && L.onChord) chordAt = now + 0.45;
@@ -286,7 +286,8 @@
     if (nt.n < 4 || now - nt.on < 0.12 || near === nt.used || (nt.used !== null && Math.abs(near - nt.used) === 12)) return; // та сама струна ще дзвенить
     // Попередня струна (уже почута й оцінена) ще дзвенить, а чекаємо іншу ноту: це не нова гра, помилкою не рахуємо.
     // Якщо ж чекаємо саме цю ноту (повтор у мелодії), пропускаємо далі як звичайно.
-    if (prevN !== null && now - prevAt < 4 && (near === prevN || Math.abs(near - prevN) === 12) && L.expect && L.expect() !== null && near !== L.expect()) { prevAt = now; return; }
+    // Але якщо звук помітно гучніший, ніж перед ударом (удвічі), це не дзвін, а новий удар по тій самій струні: рахуємо.
+    if (prevN !== null && now - prevAt < 4 && (near === prevN || Math.abs(near - prevN) === 12) && L.expect && L.expect() !== null && near !== L.expect() && !(nt.pre > 0 && v > nt.pre * 2)) { prevAt = now; if (!nt.rang) { nt.rang = true; if (L.onRing) L.onRing(); } return; }
     if (L.onNote(m, near, nt.n, now - nt.on)) { nt.used = near; nt.track = true; }
   }
   setInterval(tick, 40);

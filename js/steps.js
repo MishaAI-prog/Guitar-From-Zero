@@ -80,7 +80,8 @@ ${s.check ? `<div><h3 style="margin-top:0">Перевір себе</h3><p class=
           if (!r.ok && n >= 8) { v[1]++; err++; say(r.text, 'bad'); E.cue('bad'); miss(); return true; }
           return false;
         },
-        onUnsure() { say('Не впевнений, що чую: звучить кілька струн або шум. Заглуши зайві струни й зіграй одну. Помилкою це не рахую.', 'mut'); }
+        onUnsure() { say('Не впевнений, що чую: звучить кілька струн або шум. Заглуши зайві струни й зіграй одну. Помилкою це не рахую.', 'mut'); },
+        onRing() { say('Чую попередню струну: вона ще дзвенить. Помилкою не рахую. Порада: торкнись її ребром долоні або вільним пальцем, щоб заглушити. Далі: ' + desc(list[i]) + '.', 'mut'); }
       });
     }
     const demo = gap => { playing = true; E.playNotes(list.slice(i).length ? list.slice(i) : list, gap, k => { if (k < 0) { playing = false; paint(); } else $('brd').innerHTML = A.board(list, (list.slice(i).length ? list.slice(i) : list)[k], chord); }); };
@@ -192,7 +193,7 @@ ${s.check ? `<div><h3 style="margin-top:0">Перевір себе</h3><p class=
   // Чи людина справді не дивиться, я не бачу; рахую лише те, що почув, і чи встиг за відведений час (st.blindT[s.bk]).
   function blind(el, s, o) {
     const pool = s.blind, n = s.n || 10, key = s.bk || 'x', OPEN = { 1: 64, 2: 59, 3: 55, 4: 50, 5: 45, 6: 40 };
-    let list = [], i = 0, onTime = 0, err = 0, t0 = 0, hint = false, timer = 0, run = false;
+    let list = [], i = 0, onTime = 0, err = 0, t0 = 0, hint = false, timer = 0, run = false, rings = 0;
     const T = () => s.T || (st.blindT || {})[key] || s.t0 || 5; // s.t0 - скільки дати вперше (далі підлаштовую) // s.T - сталий час (виклик тижня: однаково для мене й друга)
     const mark = (c, ok) => { const k = c[0] + '-' + c[1], v = st.notes[k] = st.notes[k] || [0, 0]; v[ok ? 0 : 1]++; };
     const make = () => { const a = []; while (a.length < n) { const c = pool[Math.floor(Math.random() * pool.length)]; const p = a[a.length - 1]; if (pool.length > 1 && p && p[0] === c[0] && p[1] === c[1]) continue; a.push(c); } return a; };
@@ -216,8 +217,10 @@ ${s.check ? `<div><h3 style="margin-top:0">Перевір себе</h3><p class=
       stop(); $('bc').textContent = '✓'; $('bn').innerHTML = '&nbsp;'; $('qb').style.width = '0'; dots();
       const need = n - R.limit(n), t = T(); let ch = '';
       const setT = v => { st.blindT = { ...(st.blindT || {}), [key]: v }; St.save(); };
-      if (s.T) {} else if (onTime === n && t > 2) { setT(t - 1); ch = ` Наступного разу дам менше часу: ${t - 1} с.`; }
-      else if (onTime < n / 2 && t < 10) { setT(t + 1); ch = ` Наступного разу дам більше часу: ${t + 1} с.`; }
+      // Менше часу - лише після спроби без промахів. Багато промахів чи мало вчасно - даю секунду назад.
+      if (s.T) {} else if (onTime === n && !err && t > 2) { setT(t - 1); ch = ` Наступного разу дам менше часу: ${t - 1} с.`; }
+      else if ((onTime < n / 2 || err >= 2) && t < 10) { setT(t + 1); ch = ` Наступного разу дам більше часу: ${t + 1} с, щоб грати точніше.`; }
+      if (rings >= 3) ch += ' Попередня струна часто ще дзвеніла: глуши її ребром долоні, коли переходиш на іншу.';
       St.log({ k: 'blind', bk: key, on: onTime, n, err, T: t });
       if (s.onEnd) s.onEnd(onTime, n, err);
       // З промахами не зараховую: треба влучити без жодної чужої струни чи ладу.
@@ -229,7 +232,7 @@ ${s.check ? `<div><h3 style="margin-top:0">Перевір себе</h3><p class=
     }
     $('go').onclick = () => {
       if (!E.on) return say('Спершу увімкни слух угорі.', 'bad');
-      list = make(); i = 0; onTime = 0; err = 0; run = true; $('go').disabled = true; $('hint').disabled = false; say('', 'mut'); next();
+      list = make(); i = 0; onTime = 0; err = 0; rings = 0; run = true; $('go').disabled = true; $('hint').disabled = false; say('', 'mut'); next();
       timer = setInterval(() => {
         if (!run || !$('qb')) return;
         const left = Math.max(0, 1 - (performance.now() - t0) / 1000 / T());
@@ -250,7 +253,8 @@ ${s.check ? `<div><h3 style="margin-top:0">Перевір себе</h3><p class=
           }
           return false;
         },
-        onUnsure() { say('Чую кілька струн одразу. Заглуши зайві й зачепи одну. Помилкою не рахую.', 'mut'); }
+        onUnsure() { say('Чую кілька струн одразу. Заглуши зайві й зачепи одну. Помилкою не рахую.', 'mut'); },
+        onRing() { if (++rings === 1 || rings % 4 === 0) say('Чую попередню струну: вона ще дзвенить. Помилкою не рахую. Порада: торкнись її ребром долоні або вільним пальцем, щоб заглушити.', 'mut'); }
       });
     };
     $('hint').onclick = () => { if (run) showHint(); };
