@@ -50,5 +50,5 @@
   const w = (n, k) => pl(n, ...W[k]), nw = (n, k) => n + ' ' + w(n, k);
   const srcLinks = (SRC, ids) => ids.map(k => SRC[k] ? `<a href="${SRC[k][1]}" target="_blank" rel="noopener">${esc(SRC[k][0])}</a>` : '').filter(Boolean).join(' · ');
   function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }
-  window.UI = { $, esc, toast, go, screens, tabs, mins, pl, w, nw, srcLinks, download };
+  window.UI = { $, esc, toast, go, screens, tabs, mins, pl, w, nw, srcLinks, download, use };
 })();

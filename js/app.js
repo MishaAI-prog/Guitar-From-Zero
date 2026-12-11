@@ -87,6 +87,46 @@
   $('closeX').onclick = () => { if (host) quit(); };
   if (!host) addEventListener('keydown', e => { if (e.key === 'F11') { e.preventDefault(); $('fullB').click(); } });
 
+  // Керування акордами (вмикається в «Налаштування»): замість мишки граєш акорд.
+  // Em - підсвітити наступну кнопку, Dm - попередню, Am - натиснути підсвічену, E - назад (закрити вікно або на «Сьогодні»).
+  // Слухаю лише тоді, коли жодна вправа не слухає (у вправі акорди йдуть у вправу), і лише з увімкненим слухом.
+  const CMD = [['Em', 'наступна'], ['Dm', 'попередня'], ['Am', 'натиснути'], ['E', 'назад']];
+  const S = window.Song;
+  let foc = null, lastCmd = 0;
+  const legend = document.createElement('div'); legend.id = 'ctlL'; legend.hidden = true; document.body.appendChild(legend);
+  const vis = e => !e.disabled && !e.closest('[hidden]') && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden';
+  const targets = () => { const d = [...document.querySelectorAll('dialog[open]')].pop(); return [...(d || document).querySelectorAll('button, summary, a[href], select, input[type=checkbox], input[type=radio]')].filter(e => vis(e) && (d || !e.closest('dialog')) && e.id !== 'ctlB'); };
+  const mark = e => { if (foc) foc.classList.remove('cfoc'); foc = e; if (!e) return; e.classList.add('cfoc'); e.focus({ preventScroll: true }); e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); };
+  const say = t => { legend.innerHTML = `<b>🎸 ${t}</b><span>${CMD.map(c => `<i>${c[0]}</i> ${c[1]}`).join(' · ')}</span>`; };
+  function act(name) {
+    const L = targets();
+    if (name === 'E') { const d = [...document.querySelectorAll('dialog[open]')].pop(); if (d) d.close(); else U.go('today'); mark(null); return 'назад'; }
+    if (name === 'Am') { if (!foc || !L.includes(foc)) return 'спершу Em: підсвічу кнопку'; const e = foc; const t = (e.innerText || e.title || '').trim().split('\n')[0].slice(0, 30); e.click(); if (!document.contains(e) || !vis(e)) mark(null); return 'натиснув «' + t + '»'; }
+    if (!L.length) return 'тут немає кнопок';
+    let i = L.indexOf(foc);
+    if (i < 0) { let m = L.findIndex(e => e.classList.contains('main') && e.closest('main, dialog')); if (m < 0) m = L.findIndex(e => e.classList.contains('main')); i = name === 'Em' ? (m >= 0 ? m : 0) : (m >= 0 ? m : L.length - 1); }
+    else i = (i + (name === 'Em' ? 1 : -1) + L.length) % L.length;
+    mark(L[i]); return (name === 'Em' ? 'наступна: «' : 'попередня: «') + (L[i].innerText || L[i].title || '…').trim().split('\n')[0].slice(0, 30) + '»';
+  }
+  const ctlPaint = () => {
+    $('ctlB').lastElementChild.textContent = 'Керування акордами: ' + (st.chordCtl ? 'увімк.' : 'вимк.');
+    $('ctlB').classList.toggle('on', st.chordCtl);
+    legend.hidden = !st.chordCtl;
+    if (!st.chordCtl) { E.control = null; mark(null); return; }
+    say(E.on ? 'Граю акордами' : 'Увімкни слух угорі, тоді керуватимеш акордами');
+    E.control = { onChord(v) {
+      if (Date.now() - lastCmd < 900) return;
+      const ok = CMD.filter(c => S.judgeChord(v, c[0]).ok);
+      if (ok.length !== 1) return; // не впізнав одного акорду чітко: нічого не роблю
+      lastCmd = Date.now(); U.use('b', 'ctl' + ok[0][0]);
+      say(ok[0][0] + ': ' + act(ok[0][0]));
+    } };
+  };
+  $('ctlB').onclick = () => { st.chordCtl = !st.chordCtl; St.save(); ctlPaint(); if (st.chordCtl) U.toast(E.on ? 'Керування акордами увімкнено. Em - наступна кнопка, Am - натиснути.' : 'Керування акордами увімкнено. Увімкни слух угорі, і я почну слухати.', 6000); };
+  const st0 = E.ui.state; E.ui.state = on => { st0(on); if (st.chordCtl) say(on ? 'Граю акордами' : 'Увімкни слух угорі, тоді керуватимеш акордами'); };
+  document.addEventListener('mousedown', () => mark(null));
+  ctlPaint();
+
   U.go('today');
   if (!st.seen) { $('help').showModal(); if (N[0]) { st.newsSeen = N[0].id; St.save(); } } // перший запуск: спершу довідка, а не список змін
   else if (N[0] && st.newsSeen !== N[0].id) openNews(true);

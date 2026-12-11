@@ -219,7 +219,9 @@ ${s.check ? `<div><h3 style="margin-top:0">Перевір себе</h3><p class=
       else if (onTime < n / 2 && t < 10) { setT(t + 1); ch = ` Наступного разу дам більше часу: ${t + 1} с.`; }
       St.log({ k: 'blind', bk: key, on: onTime, n, err, T: t });
       if (s.onEnd) s.onEnd(onTime, n, err);
-      if (onTime >= need) { say(`Вчасно ${onTime} з ${n}, промахів ${err}.${ch}`, 'ok'); o.pass('ok'); }
+      // З промахами не зараховую: треба влучити без жодної чужої струни чи ладу.
+      if (onTime >= need && !err) { say(`Вчасно ${onTime} з ${n}, без промахів.${ch}`, 'ok'); o.pass('ok'); }
+      else if (onTime >= need) say(`Вчасно ${onTime} з ${n}, але промахів ${err}. Зараховую лише без промахів. Натисни «Ще раз» і грай повільніше: краще трохи не встигнути, ніж зачепити не те.${ch}`, 'bad');
       else say(`Вчасно ${onTime} з ${n}, треба ${need}.${ch} Натисни «Ще раз»: точність спершу, швидкість прийде.`, 'bad');
       $('go').textContent = 'Ще раз';
     }

@@ -388,3 +388,9 @@ details.more>summary::-webkit-details-marker{display:none}
 details.more .moreP{position:absolute;z-index:60;bottom:calc(100% + 6px);right:0;min-width:250px;display:flex;flex-direction:column;gap:6px;padding:8px;background:var(--s1);border:1px solid var(--line);border-radius:14px;box-shadow:var(--sh2)}
 details.more .moreP button{width:100%;justify-content:flex-start;text-align:left}
 #stp details.more .moreP button.b2 small{display:block}
+/* Керування акордами: підсвічена кнопка й підказка внизу */
+.cfoc{outline:3px solid var(--amb)!important;outline-offset:3px;box-shadow:0 0 0 6px rgba(245,176,65,.25)!important}
+#ctlL{position:fixed;right:max(14px,env(safe-area-inset-right,0px));bottom:14px;z-index:80;max-width:min(560px,calc(100vw - 28px));background:var(--s1);color:var(--t);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:.9rem;display:flex;flex-direction:column;gap:2px;box-shadow:var(--sh2);pointer-events:none}
+#ctlL span{opacity:.8}
+#ctlL i{font-style:normal;font-weight:700;color:var(--amb)}
+#ctlB.on span{color:var(--amb)}

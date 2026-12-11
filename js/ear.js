@@ -2,7 +2,7 @@
 (function () {
   const C = window.Core, S = window.Song, St = window.Store, st = St.st;
   let ac = null, stream = null, src = null, mono = null, chs = [], useCh = 0, gain = null, an = null, an2 = null, an3 = null, buf = null, buf2 = null, buf3 = null, session = 0;
-  let L = null, muteUntil = 0, onsetAt = 0, floor = 1, noise = 1, heardAt = 0, out = null, nodes = [];
+  let Lis = null, ctl = null, muteUntil = 0, onsetAt = 0, floor = 1, noise = 1, heardAt = 0, out = null, nodes = [];
   let nt = { on: 0, cand: null, n: 0, used: null, mix: 0, track: false }, th = [], chordAt = 0;
   const ag = { t: 0, end: 0, pk: 0 }, lv = { t: 0, end: 0, pk: 0, top: 0 };
   const ui = { status() {}, level() {}, state() {}, devices() {} };
@@ -194,7 +194,7 @@
   // 3) Середнє (медіана) з кількох вимірів за 0,6 с, щоб стрілка не тремтіла.
   let tuneAt = 0, tuneS = null; // tuneS - струна, яку визначив «Авто»
   function tuneHear() {
-    const want = L && L.expect ? L.expect() : null, now = ac.currentTime;
+    const L = Lis, want = L && L.expect ? L.expect() : null, now = ac.currentTime;
     if (want === null || now - tuneAt < 0.1) return null;
     const since = now - onsetAt; if (onsetAt && since < 0.3) return null;
     tuneAt = now; an3.getFloatTimeDomainData(buf3);
@@ -247,6 +247,7 @@
   let secs = 0;
   function tick() {
     if (!an) return;
+    const L = Lis || ctl; // керування акордами слухає лише тоді, коли жодна вправа не слухає
     pickCh();
     an.getFloatTimeDomainData(buf);
     const v = C.rms(buf.subarray(buf.length - 1024)), now = ac.currentTime;
@@ -315,8 +316,9 @@
 
   window.Ear = {
     ui, start, stop, ctx, setOut, outputs, cue, hint, setMon, setMonVol, setAmp, delayMs, pluck, playNotes, strumChord, click, quiet, mute, setVol, setBoost, long, recSelf, recordRaw,
-    listen(x) { L = x || null; nt = { on: ac ? ac.currentTime : 0, cand: null, n: 0, used: null, mix: 0, track: false }; th = []; chordAt = 0; },
+    listen(x) { Lis = x || null; nt = { on: ac ? ac.currentTime : 0, cand: null, n: 0, used: null, mix: 0, track: false }; th = []; chordAt = 0; },
     set onAnyHit(f) { anyHit = f; },
+    set control(x) { ctl = x || null; if (!Lis) chordAt = 0; }, get busy() { return !!Lis; },
     get on() { return !!an; }, get rate() { return ac ? ac.sampleRate : 48000; }, get now() { return ac ? ac.currentTime : 0; },
     get audio() { return ctx(); }, timers: () => timers
   };
