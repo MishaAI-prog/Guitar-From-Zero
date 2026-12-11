@@ -50,6 +50,27 @@ rv.filter(e => !e.ok).forEach(e => { bad[e.id] = (bad[e.id] || 0) + 1; });
 if (rv.length) out.push(`Повторення: ${rv.filter(e => e.ok).length} з ${rv.length} вдалі` + (Object.keys(bad).length ? ' · найчастіше не виходить: ' + Object.entries(bad).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([i, n]) => `${title(i)} (${n})`).join(', ') : ''));
 const weak = doneIds.filter(i => done[i] === 'self' || (best[i] && best[i].s < 3));
 if (weak.length) out.push('Слабші місця: ' + weak.map(i => `${title(i)}${done[i] === 'self' ? ' (без перевірки слухом)' : ` (${best[i].s}★, помилок ${best[i].e})`}`).join('; '));
+// Ноти, які найчастіше не виходять (у уроках і вправах): струна-лад -> [правильно, ні].
+const NN = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], OPEN = { 1: 64, 2: 59, 3: 55, 4: 50, 5: 45, 6: 40 };
+const nm = Object.entries(st.notes || {}).map(([k, v]) => { const [s, f] = k.split('-').map(Number); return { s, f, ok: v[0], no: v[1], n: v[0] + v[1] }; }).filter(x => x.n >= 4 && x.no >= 2).sort((a, b) => b.no / b.n - a.no / a.n).slice(0, 8);
+if (nm.length) out.push('Ноти з помилками: ' + nm.map(x => `стр.${x.s} лад ${x.f} (${NN[(OPEN[x.s] + x.f) % 12]}) не та ${x.no} з ${x.n}`).join('; '));
+// Чим користується і чим ні. Сторінки рахуються при кожному відкритті, вкладки - коли їх натиснули (вкладка, що відкрилась сама, не рахується).
+const use = st.use && typeof st.use === 'object' ? st.use : null;
+if (!use) out.push('Використання: ще не записується (версія програми до 11.12.2026).');
+else {
+  const fmt = m => Object.entries(m).sort((a, b) => b[1][0] - a[1][0]).map(([k, v]) => `${k} ${v[0]}× (${String(v[1]).slice(5)})`).join(', ');
+  const scr = Object.fromEntries(Object.entries(use.s || {}).filter(([k]) => !k.includes(':'))), tab = Object.fromEntries(Object.entries(use.s || {}).filter(([k]) => k.includes(':')));
+  out.push('Сторінки: ' + (fmt(scr) || 'ще нічого'));
+  out.push('Вкладки (натиснуто): ' + (fmt(tab) || 'ще нічого'));
+  out.push('Кнопки: ' + (fmt(use.b || {}) || 'ще нічого'));
+  const KNOWN = { s: ['today', 'session', 'course', 'lesson', 'game', 'tools', 'progress', 'guitar', 'songs', 'challenge'],
+    t: ['tools:metro', 'tools:blind', 'tools:fret', 'tools:switch', 'tools:warm', 'tools:rhythm', 'tools:guess', 'tools:chords', 'game:sloop', 'game:loop', 'game:band', 'progress:chart', 'progress:diary', 'progress:friend', 'guitar:live', 'guitar:ear', 'guitar:backup'],
+    b: ['shortS', 'more', 'demo', 'slow', 'bigB', 'recB', 'again', 'selfB', 'setB', 'zoomB', 'themeB', 'newsB', 'helpB'] };
+  const never = [...KNOWN.s.filter(k => !(use.s || {})[k]), ...KNOWN.t.filter(k => !(use.s || {})[k]), ...KNOWN.b.filter(k => !(use.b || {})[k])];
+  if (never.length) out.push('Ще жодного разу: ' + never.join(', '));
+}
+const errs = Array.isArray(st.errs) ? st.errs : [];
+out.push(errs.length ? 'Збої програми:\n' + errs.slice(-15).map(e => `  ${e.d} ×${e.n} [${e.scr || '?'}] ${e.m} @ ${e.at}`).join('\n') : 'Збоїв програми не записано.');
 if (log.length) out.push('Останні записи журналу:\n' + log.slice(-12).map(e => '  ' + JSON.stringify(e)).join('\n'));
 const bk = path.join(dir, 'backups');
 if (fs.existsSync(bk)) { const f = fs.readdirSync(bk).filter(x => /^progress-.*\.json$/.test(x)).sort(); if (f.length) out.push(`Щоденні копії: ${f.length} (з ${f[0].slice(9, 19)} по ${f[f.length - 1].slice(9, 19)})`); }
