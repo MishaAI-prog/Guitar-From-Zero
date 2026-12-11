@@ -30,12 +30,11 @@
       if (!songs.length && !localStorage.getItem('gfz-old-songs')) { try { localStorage.setItem('gfz-old-songs', '1'); } catch (e) {} await importOld(); songs = await all(); }
       if (dead) return;
       el.innerHTML = `<h2>Мої пісні</h2><p class="mut" style="max-width:70ch">Додай свій файл, і я зроблю з нього вправу. Файл лишається на цьому комп'ютері.</p>
-<div class="drop" id="drop"><p><b>Перетягни файл сюди</b> або <button class="main" id="pickB">Вибрати файл</button></p><input type="file" id="pick" hidden accept=".mid,.midi,.txt,.tab,.mp3,.wav,.ogg,.m4a,.flac,.aac,.opus,.webm">
+<div class="drop" id="drop"><p><b>Перетягни файл сюди</b> або <button class="main" id="pickB">Вибрати файл</button></p><input type="file" id="pick" hidden accept=".mid,.midi,.txt,.tab">
 <div class="grid" style="margin-top:14px;text-align:left"><div><b>Табулатура (.txt)</b><br><span class="mut small">Найточніше: ноти точно ті, що в тексті. Скопіюй табулатуру з сайту в Блокнот і збережи.</span></div>
-<div><b>MIDI (.mid)</b><br><span class="mut small">Точні ноти мелодії. Я розкладу їх на струни й лади.</span></div>
-<div><b>Запис пісні (.mp3, .wav)</b><br><span class="mut small">Я спробую почути акорди. Це наближено і може бути неправильно, тож перевіряй на слух.</span></div></div></div>
+<div><b>MIDI (.mid)</b><br><span class="mut small">Точні ноти мелодії. Я розкладу їх на струни й лади.</span></div></div></div>
 <h3>Збережені</h3><div class="card">${songs.length ? songs.sort((a, b) => b.added - a.added).map(r => `<div class="songrow"><b class="grow">${esc(r.name)}</b><span class="tag">${{ midi: 'MIDI', tab: 'табулатура', audio: 'запис' }[kind(r.name)] || '?'}</span><button data-o="${r.id}" class="main">Вчити</button><button data-d="${r.id}" class="ghost" title="Видалити зі списку">✕</button></div>`).join('') : '<p class="mut">Поки порожньо.</p>'}</div>`;
-      const take = async f => { if (!kind(f.name)) return U.toast('Такий файл я не вмію відкрити. Підходять .txt, .mid, .mp3, .wav.'); const id = await put({ name: f.name, blob: f, added: Date.now() }); open({ id, name: f.name, blob: f }); };
+      const take = async f => { if (!kind(f.name) || kind(f.name) === 'audio') return U.toast('Такий файл я не вмію відкрити. Підходять табулатура (.txt) і MIDI (.mid). Записи пісень (.mp3) я більше не розбираю: акорди з них виходили неточні.'); const id = await put({ name: f.name, blob: f, added: Date.now() }); open({ id, name: f.name, blob: f }); };
       $('pickB').onclick = () => $('pick').click();
       $('pick').onchange = () => $('pick').files[0] && take($('pick').files[0]);
       const d = $('drop');
@@ -56,7 +55,7 @@
           if (!tracks.length) throw Error('У цьому MIDI немає нот.');
           return midiSong($('sb'), tracks);
         }
-        if (k === 'audio') return await audioSong($('sb'), r);
+        if (k === 'audio') throw Error('Записи пісень (.mp3, .wav) я більше не розбираю: акорди з них виходили неточні, а я рахую лише те, що чую напевно. Візьми табулатуру або MIDI цієї пісні.');
       } catch (e) { $('sb').innerHTML = `<div class="note stop">${esc(e.message || 'Не вдалося відкрити файл.')}</div>`; }
     }
     function chunks(el2, notes, warn) {
@@ -87,39 +86,6 @@
         const lv = +$('lvl').value, mel = S.simplify(S.melody(tracks[+$('trk').value].notes), [0.4, 0.25, 0][lv]), ar = S.arrange(mel, [5, 7, 12][lv]);
         chunks($('mw'), ar.notes, ar.folded ? `${U.nw(ar.folded, 'note')} перенесено на октаву, щоб вони вмістилися.` : '');
       };
-    }
-    async function audioSong(el2, r) {
-      el2.innerHTML = '<div class="card"><p>Слухаю запис і шукаю акорди… <b id="pg">0%</b></p><p class="mut small">Довга пісня може рахуватися хвилину.</p></div>';
-      const ac = E.audio, a = await ac.decodeAudioData(await r.blob.arrayBuffer()), RT = 11025;
-      const off = new OfflineAudioContext(1, Math.ceil(a.duration * RT), RT), n = off.createBufferSource(); n.buffer = a; n.connect(off.destination); n.start();
-      const x = (await off.startRendering()).getChannelData(0); let alive = true;
-      const ch = (await S.chords(x, RT, p => { if ($('pg')) $('pg').textContent = Math.round(p * 100) + '%'; })).filter(c => c.end - c.t > 0.6 || c.name === '—');
-      if (!$('pg')) return;
-      const au = new Audio(URL.createObjectURL(r.blob)), fmt = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
-      let la = null, lb = null, shown = -1;
-      el2.innerHTML = `<div class="note">Акорди знайдено автоматично. <b>Це наближено:</b> програма може помилятися, особливо коли є голос і барабани. Довіряй слуху. Сірі акорди ще не вивчені в уроках.</div>
-<div class="lane" id="ln">${ch.map((c, i) => `<button data-i="${i}" style="${CH[c.name] ? '' : 'opacity:.55'}">${c.name}<small>${fmt(c.t)}</small></button>`).join('')}</div>
-<div class="grid"><div class="card" style="text-align:center"><div class="bigchord" id="bc">—</div><p class="mut" id="nx"></p></div><div class="board" id="brd"></div></div>
-<div class="row" style="margin-top:14px"><button class="main big" id="pl">▶ Слухати</button><label>Швидкість <select id="sp"><option value="1">звичайна</option><option value="0.75">0.75</option><option value="0.5">0.5</option></select></label>
-<button id="lA">Повтор: початок</button><button id="lB">Повтор: кінець</button><button id="lX" disabled>Без повтору</button><span class="mut" id="lt"></span></div>`;
-      const showI = i => {
-        if (i === shown) return; shown = i; const c = ch[i]; if (!c) return;
-        el2.querySelectorAll('#ln button').forEach((b, j) => b.classList.toggle('on', j === i));
-        const b = el2.querySelector(`#ln [data-i="${i}"]`); if (b) b.scrollIntoView({ block: 'nearest', inline: 'center' });
-        $('bc').textContent = c.name; const nn = ch[i + 1]; $('nx').textContent = nn ? 'далі ' + nn.name : '';
-        $('brd').innerHTML = CH[c.name] ? A.board(Steps.shape(c.name), null, true) : `<p style="color:#ddd;padding:20px">${c.name === '—' ? 'Тут тиша або без акорду.' : 'Акорду ' + c.name + ' ще немає в уроках. Знайди його схему на сайті з акордами.'}</p>`;
-      };
-      const loop = () => { if (!alive) return; const t = au.currentTime; if (lb !== null && t >= lb) au.currentTime = la || 0; const i = ch.findIndex(c => t >= c.t && t < c.end); if (i >= 0) showI(i); requestAnimationFrame(loop); };
-      loop();
-      $('pl').onclick = () => { if (au.paused) { au.play(); $('pl').textContent = '❚❚ Пауза'; } else { au.pause(); $('pl').textContent = '▶ Слухати'; } };
-      au.onended = () => { if ($('pl')) $('pl').textContent = '▶ Слухати'; };
-      $('sp').onchange = () => { au.playbackRate = +$('sp').value; au.preservesPitch = true; };
-      const lp = () => { $('lX').disabled = la === null && lb === null; $('lt').textContent = la !== null && lb !== null ? 'повторюю ' + fmt(la) + ' - ' + fmt(lb) : la !== null ? 'від ' + fmt(la) : ''; };
-      $('lA').onclick = () => { la = au.currentTime; if (lb !== null && lb <= la) lb = null; lp(); };
-      $('lB').onclick = () => { if (au.currentTime > (la || 0)) lb = au.currentTime; lp(); };
-      $('lX').onclick = () => { la = lb = null; lp(); };
-      el2.querySelectorAll('#ln [data-i]').forEach(b => { b.onclick = () => { au.currentTime = ch[+b.dataset.i].t; showI(+b.dataset.i); }; });
-      clean = () => { alive = false; au.pause(); URL.revokeObjectURL(au.src); };
     }
     list();
     return () => { dead = true; if (clean) clean(); };

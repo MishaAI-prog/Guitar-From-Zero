@@ -13,8 +13,13 @@
   function reviewList() {
     const ids = L.filter(l => st.done[l.id] && practiceStep(l) !== null).map(l => l.id);
     const due = R.due(st.rep, ids, today());
-    return [...due.filter(id => st.done[id] === 'self'), ...due.filter(id => st.done[id] !== 'self')].slice(0, 2);
+    const out = [...due.filter(id => st.done[id] === 'self'), ...due.filter(id => st.done[id] !== 'self')];
+    // Після перерви - повторення трохи більше, а якщо нічого не настав час повторити, беремо останній пройдений урок.
+    if (gap() >= 3 && !out.length && ids.length) out.push(ids.sort((a, b) => (st.doneDay[b] || '').localeCompare(st.doneDay[a] || ''))[0]);
+    return out.slice(0, gap() >= 3 ? 3 : 2);
   }
+  // Скільки днів тому грав востаннє (до сьогодні). 0 - ще не грав жодного разу.
+  function gap() { for (let i = 1; i <= 60; i++) if ((st.days[St.day(i)] || 0) > 0) return i; return 0; }
   // Акорди, які вже вивчено (з пройдених уроків).
   const learned = () => [...new Set(L.filter(l => st.done[l.id]).flatMap(l => l.steps.filter(s => s.chord).map(s => s.chord)))];
   // «Хвилина переходів»: раз на день одна пара з вивчених акордів - та, де рекорд найменший.
@@ -34,14 +39,22 @@
     return { text: 'Повторення на час. Я показую тільки назву акорду, без схеми. Постав пальці й удар, поки не скінчився час. Не встиг або забув - покажу схему.', quick: seq };
   }
   // Що буде в сьогоднішньому занятті.
-  function plan() {
+  // short: коротке заняття на ~5 хвилин - налаштування, розминка й одна вправа, без нового уроку.
+  function plan(short) {
     const t = [];
     // Налаштування на початку - лише коли урок «Налаштування» вже пройдено: новачок спершу має дізнатися, що це.
     if (st.done.tune && !St.tunedToday()) t.push({ type: 'tune', t: 'Налаштувати струни', why: 'щоб усе звучало правильно' });
     // Перевірка слуху (6 відкритих струн) - одразу після налаштування, поки її не пройдено. Не частіше разу на день, щоб не набридала.
-    if (st.done.tune && !(st.ear && st.ear.ok === 6) && !(st.ear && st.ear.day === St.day())) t.push({ type: 'ear', t: 'Перевірка слуху', why: 'один раз: чи правильно я чую твою гітару' });
+    if (!short && st.done.tune && !(st.ear && st.ear.ok === 6) && !(st.ear && st.ear.day === St.day())) t.push({ type: 'ear', t: 'Перевірка слуху', why: 'один раз: чи правильно я чую твою гітару' });
     const warm = st.done.spider ? [byId('spider'), 1] : st.done.open ? [byId('open'), 0] : null;
     if (warm) t.push({ type: 'step', l: warm[0], i: warm[1], t: 'Розминка', why: warm[0].t });
+    if (short) {
+      const r = reviewList().find(id => !warm || id !== warm[0].id), mp = minutePair();
+      if (r) { const l = byId(r); t.push({ type: 'review', l, i: practiceStep(l), t: 'Повторення', why: l.t + (st.done[r] === 'self' ? ' · перевірю слухом' : '') }); }
+      else if (mp) t.push({ type: 'minute', a: mp.p[0], b: mp.p[1], t: 'Хвилина переходів', why: `${mp.p[0]} ↔ ${mp.p[1]}` + (mp.v ? ` · твій рекорд ${mp.v.best}` : ' · перший раз') });
+      else { const n = nextLesson(); if (n) t.push({ type: 'lesson', l: n, t: stepsDone(n) ? 'Продовжити урок' : 'Новий урок', why: n.t }); }
+      return t;
+    }
     reviewList().filter(id => !warm || id !== warm[0].id).forEach(id => { const l = byId(id), q = st.done[id] === 'ok' ? quickStep(l) : null; t.push({ type: 'review', l, i: practiceStep(l), s: q, t: q ? 'Повторення на час' : 'Повторення', why: l.t + (st.done[id] === 'self' ? ' · перевірю слухом' : '') }); });
     const mp = minutePair();
     if (mp) t.push({ type: 'minute', a: mp.p[0], b: mp.p[1], t: 'Хвилина переходів', why: `${mp.p[0]} ↔ ${mp.p[1]}` + (mp.v ? ` · твій рекорд ${mp.v.best}` : ' · перший раз') });
@@ -66,7 +79,8 @@
 <h2>${p.length ? 'Сьогоднішнє заняття' : 'Курс пройдено!'}</h2>${window.Winter ? Winter.line() : ''}
 <p class="mut">${p.length ? 'Близько 15 хвилин. Я веду по кроках, тобі треба тільки грати.' : 'Повторюй пісні з курсу, вчи свою музику в «Мої пісні» і грай з гуртом.'}</p>
 <ol class="plan">${p.map((x, i) => `<li><i>${i + 1}</i><b>${x.t}</b><small>${esc(x.why)}</small></li>`).join('')}</ol>
-${p.length ? '<button class="main big" id="startS">Почати заняття</button>' : '<button class="main big" data-g="songs">Мої пісні</button>'}</div>
+${p.length && gap() >= 3 ? `<p class="small" style="margin:0 0 10px">👋 Ти не грав ${U.nw(gap() - 1, 'day')}. Почнемо з повторення того, що вже виходило, а новий урок буде в кінці.</p>` : ''}
+${p.length ? `<div class="row"><button class="main big" id="startS">Почати заняття</button>${plan(true).length && plan(true).length < p.length ? '<button class="big" id="shortS" title="Налаштування, розминка й одна вправа. Без нового уроку.">Тільки 5 хвилин</button>' : ''}</div>` : '<button class="main big" data-g="songs">Мої пісні</button>'}</div>
 <div class="card"><p class="eyebrow">Чи все готово</p><ul class="ready">${ready.map(([ok, t, x, b]) => `<li class="${ok ? 'ok' : 'no'}"><span class="dot">${ok ? '✓' : '!'}</span><div><b>${t}</b><small>${x}</small></div>${b}</li>`).join('')}</ul>
 ${(() => { const w = St.week(); return `<p class="small" style="margin:14px 0 0">🎯 Ціль тижня: <b>${w.done} з ${w.need}</b> днів по ${st.goalMin} хв${w.done >= w.need ? ' - виконано!' : ''} <button class="link" data-a="progress" data-b="diary">Щоденник</button></p>`; })()}
 <div class="stats" style="margin-top:18px"><div class="stat"><b>${doneN}<small style="font-size:16px"> / ${L.length}</small></b><span>уроків пройдено</span></div><div class="stat"><b>${St.streak()}</b><span>${U.w(St.streak(), 'day')} поспіль</span></div><div class="stat"><b>${U.mins(st.days[St.day()])}</b><span>${U.w(U.mins(st.days[St.day()]), 'min')} гри сьогодні</span></div></div>
@@ -77,13 +91,14 @@ ${Object.values(st.days).filter(v => v > 0).length >= 14 ? '' : `<div class="gri
 <div class="card"><p class="eyebrow">Чесно</p><p>Я чую ноти, акорди й ритм, але <b>не бачу рук</b>. Тому в уроках є пункти «перевір сам». Найкраще для постави: 1-2 уроки з живим учителем на початку.</p></div>
 <div class="card"><p class="eyebrow">Пальці</p><p>Кінчики пальців спершу болять: шкіра звикає за 2-4 тижні. Грай короткими підходами. <b>Сильний біль, біль у зап'ясті чи оніміння: зупинись.</b></p><p class="small mut">Джерело: ${U.srcLinks(SRC, ['pain'])}</p></div></div>`}`;
     if ($('startS')) $('startS').onclick = () => U.go('session');
+    if ($('shortS')) $('shortS').onclick = () => U.go('session', 'short');
     el.querySelectorAll('[data-g]').forEach(b => { b.onclick = () => { const [a, t] = b.dataset.g.split(':'); U.go(a, t); }; });
     el.querySelectorAll('[data-a]').forEach(b => { b.onclick = () => U.go(b.dataset.a, b.dataset.b); });
   };
 
   // ---------- Заняття ----------
-  U.screens.session = el => {
-    const tasks = plan(), t0 = Date.now(); let k = 0, clean = null, warned = false;
+  U.screens.session = (el, mode) => {
+    const short = mode === 'short', tasks = plan(short), t0 = Date.now(); let k = 0, clean = null, warned = false;
     if (!tasks.length) return U.go('today');
     const timer = setInterval(() => {
       const m = Math.floor((Date.now() - t0) / 60000); if ($('sMin')) $('sMin').textContent = m + ' хв';
@@ -95,7 +110,7 @@ ${Object.values(st.days).filter(v => v > 0).length >= 14 ? '' : `<div class="gri
       E.listen(null); E.quiet(); scrollTo(0, 0);
       if (k >= tasks.length) return finish();
       const x = tasks[k];
-      el.innerHTML = `<div class="row" style="margin-bottom:6px"><p class="eyebrow" style="margin:0">Заняття · крок ${k + 1} з ${tasks.length} · <span id="sMin">${Math.floor((Date.now() - t0) / 60000)} хв</span></p><span class="grow"></span><button id="sOut" class="ghost">Закінчити заняття</button></div>
+      el.innerHTML = `<div class="row" style="margin-bottom:6px"><p class="eyebrow" style="margin:0">${short ? 'Коротке заняття' : 'Заняття'} · крок ${k + 1} з ${tasks.length} · <span id="sMin">${Math.floor((Date.now() - t0) / 60000)} хв</span></p><span class="grow"></span><button id="sOut" class="ghost">Закінчити заняття</button></div>
 <div class="steps">${tasks.map((_, i) => `<i class="${i < k ? 'd' : i === k ? 'c' : ''}"></i>`).join('')}</div><div id="sBody"></div>`;
       $('sOut').onclick = () => finish(true);
       const body = $('sBody');

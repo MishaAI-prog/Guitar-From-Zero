@@ -3,7 +3,7 @@
 (function () {
   const C = window.Core, S = window.Song, A = window.Art, E = window.Ear, St = window.Store, st = St.st, U = window.UI, $ = U.$, esc = U.esc;
   const { CH, SRC } = window.Course;
-  const micNote = () => E.on ? '' : '<div class="note"><b>Слух вимкнено.</b> Без нього я не можу рахувати. <button class="main cmic">Увімкнути слух</button></div>';
+  const micNote = () => E.on ? '' : '<p class="micS">🎧 Слух вимкнено, тож я не рахую. <button class="link cmic">Увімкнути</button></p>';
   const say = (id, t, c) => { const f = $(id); if (f) { f.innerHTML = t; f.className = 'fb ' + (c || ''); } };
 
   // ---------- Переходи між акордами: скільки змін за хвилину ----------

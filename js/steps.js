@@ -15,7 +15,8 @@
   const miss = () => document.dispatchEvent(new Event('gfz-miss'));
   const fbHtml = '<div id="fb" class="fb mut" aria-live="polite"></div>';
   function say(t, c) { const f = $('fb'); if (f) { f.innerHTML = t; f.className = 'fb ' + (c || ''); } }
-  const micNote = () => E.on ? '' : '<div class="note"><b>Слух вимкнено.</b> Без нього я не можу перевірити, чи вийшло. <button class="main cmic">Увімкнути слух</button></div>';
+  // Коротко, одним рядком: велика кнопка «Увімкнути слух» і так є вгорі, тут лише нагадування.
+  const micNote = () => E.on ? '' : '<p class="micS">🎧 Слух вимкнено, тож я не перевіряю. <button class="link cmic">Увімкнути</button></p>';
   document.addEventListener('click', e => { if (e.target.closest('.cmic')) E.start(); });
 
   // Спільний низ кроку: «пройти без перевірки» є завжди, але чесно позначається.
@@ -474,7 +475,23 @@ ${[-50, -25, 0, 25, 50].map(c => { const a = (c * 1.4 - 90) * Math.PI / 180; ret
   // o: { pass(result), gate(open, why), onNext, keys }
   function mount(el, s, o) {
     const k = kindOf(s);
-    return ({ read, notes, blind, strum, quick, rhythm, pattern, band, tuner })[k](el, s, o);
+    const r = ({ read, notes, blind, strum, quick, rhythm, pattern, band, tuner })[k](el, s, o);
+    tidy(el);
+    return r;
   }
+  // Рідкі кнопки кроку (великий екран, записати себе, спочатку, пройти без перевірки) - під «⋯ Ще», щоб на виду було головне.
+  // Кнопки переносимо разом з обробниками, тож крок працює як раніше.
+  const RARE = ['bigB', 'recB', 'again', 'selfB'];
+  function tidy(el) {
+    const by = new Map();
+    RARE.forEach(id => { const b = el.querySelector('#' + id); if (b && b.parentElement) { const p = b.parentElement; if (!by.has(p)) by.set(p, []); by.get(p).push(b); } });
+    by.forEach((bs, p) => {
+      const d = document.createElement('details'); d.className = 'more';
+      d.innerHTML = '<summary class="b2"><b>⋯ Ще</b></summary><div class="moreP"></div>';
+      bs.forEach(b => d.lastElementChild.append(b)); p.append(d);
+      d.lastElementChild.addEventListener('click', e => { if (e.target.closest('button')) setTimeout(() => { d.open = false; }, 150); });
+    });
+  }
+  document.addEventListener('click', e => { document.querySelectorAll('details.more[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; }); });
   window.Steps = { mount, kindOf, practical, shape, desc, FING, tuner, pattern };
 })();

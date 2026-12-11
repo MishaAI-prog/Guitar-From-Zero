@@ -7,7 +7,9 @@
     el.innerHTML = `<p class="eyebrow">Yamaha Pacifica 012 · Behringer UMC202HD</p><h2>Моя гітара</h2><div class="tabs" id="gt"></div><div id="gb"></div>`;
     let clean = null;
     const pick = t => { if (clean) clean(); clean = null; E.listen(null); E.quiet(); clean = ({ connect, live, ear, wav, backup })[t]($('gb')); };
-    U.tabs($('gt'), [['connect', 'Підключення'], ['live', 'Що я граю'], ['ear', 'Перевірка слуху'], ['wav', 'Звук для перевірки'], ['backup', 'Резервна копія']], tab || 'connect', pick);
+    // «Звук для перевірки» потрібен, лише коли перевірка слуху не вдалася (я прошу надіслати запис). Інакше вкладку ховаю.
+    const wavOn = (st.ear && st.ear.ok < 6) || tab === 'wav';
+    U.tabs($('gt'), [['connect', 'Підключення'], ['live', 'Що я граю'], ['ear', 'Перевірка слуху'], ...(wavOn ? [['wav', 'Звук для перевірки']] : []), ['backup', 'Резервна копія']], tab || 'connect', pick);
     pick(tab || 'connect');
     return () => { if (clean) clean(); };
   };
@@ -109,11 +111,11 @@ ${E.on ? '' : '<div class="note"><b>Увімкни слух.</b> <button class="
 <div class="sbtn" id="es"></div><div class="fb mut" id="fb"></div><div class="row"><button id="er">↺ Почати знову</button></div>
 ${st.ear ? `<p class="small mut">Остання перевірка: ${st.ear.day}, почуто правильно ${st.ear.ok} з 6.</p>` : ''}</div>`;
     el.querySelectorAll('[data-g]').forEach(b => { b.onclick = () => U.go(b.dataset.g); });
-    const say = (t, c) => { $('fb').innerHTML = t; $('fb').className = 'fb ' + (c || ''); };
+    const say = (t, c) => { $('fb').innerHTML = t; $('fb').className = 'fb ' + (c || ''); const w = $('fb').querySelector('[data-w]'); if (w) w.onclick = () => U.go('guitar', 'wav'); };
     const draw = () => { $('es').innerHTML = order.map((s, i) => `<button class="${i === k ? 'on' : ''} ${res[s] === true ? 'ok' : ''}" disabled>${C.nameOf(C.OPEN[s])}<small>${res[s] === true ? '✓' : res[s] === false ? '✗' : 'струна ' + s}</small></button>`).join(''); };
     function done() {
       E.listen(null); const ok = order.filter(s => res[s] === true).length; st.ear = { day: St.day(), ok }; St.save(); draw(); if (onDone) onDone(ok);
-      say(ok === 6 ? '✓ Усі шість струн я почув правильно. Можна довіряти перевіркам у уроках.' : `Правильно почув ${ok} з 6. Перевір кабель і гучність (вкладка «Підключення») і спробуй ще. Якщо знову так, збережи «Звук для перевірки» й надішли мені.`, ok === 6 ? 'ok' : 'bad');
+      say(ok === 6 ? '✓ Усі шість струн я почув правильно. Можна довіряти перевіркам у уроках.' : `Правильно почув ${ok} з 6. Перевір кабель і гучність (вкладка «Підключення») і спробуй ще. Якщо знову так, збережи звук для перевірки й надішли тому, хто встановив тобі програму. <button data-w="1">Відкрити «Звук для перевірки»</button>`, ok === 6 ? 'ok' : 'bad');
     }
     function listen() {
       E.listen({
