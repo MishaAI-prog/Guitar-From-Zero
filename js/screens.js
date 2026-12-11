@@ -38,6 +38,8 @@
     const t = [];
     // Налаштування на початку - лише коли урок «Налаштування» вже пройдено: новачок спершу має дізнатися, що це.
     if (st.done.tune && !St.tunedToday()) t.push({ type: 'tune', t: 'Налаштувати струни', why: 'щоб усе звучало правильно' });
+    // Перевірка слуху (6 відкритих струн) - одразу після налаштування, поки її не пройдено. Не частіше разу на день, щоб не набридала.
+    if (st.done.tune && !(st.ear && st.ear.ok === 6) && !(st.ear && st.ear.day === St.day())) t.push({ type: 'ear', t: 'Перевірка слуху', why: 'один раз: чи правильно я чую твою гітару' });
     const warm = st.done.spider ? [byId('spider'), 1] : st.done.open ? [byId('open'), 0] : null;
     if (warm) t.push({ type: 'step', l: warm[0], i: warm[1], t: 'Розминка', why: warm[0].t });
     reviewList().filter(id => !warm || id !== warm[0].id).forEach(id => { const l = byId(id), q = st.done[id] === 'ok' ? quickStep(l) : null; t.push({ type: 'review', l, i: practiceStep(l), s: q, t: q ? 'Повторення на час' : 'Повторення', why: l.t + (st.done[id] === 'self' ? ' · перевірю слухом' : '') }); });
@@ -66,14 +68,14 @@
 <ol class="plan">${p.map((x, i) => `<li><i>${i + 1}</i><b>${x.t}</b><small>${esc(x.why)}</small></li>`).join('')}</ol>
 ${p.length ? '<button class="main big" id="startS">Почати заняття</button>' : '<button class="main big" data-g="songs">Мої пісні</button>'}</div>
 <div class="card"><p class="eyebrow">Чи все готово</p><ul class="ready">${ready.map(([ok, t, x, b]) => `<li class="${ok ? 'ok' : 'no'}"><span class="dot">${ok ? '✓' : '!'}</span><div><b>${t}</b><small>${x}</small></div>${b}</li>`).join('')}</ul>
-${(() => { const w = St.week(); return `<p class="small" style="margin:14px 0 0">🎯 Ціль тижня: <b>${w.done} з ${w.need}</b> днів по ${st.goalMin} хв${w.done >= w.need ? ' - виконано!' : ''} <span class="mut">(«Моя гітара» → «Щоденник»)</span></p>`; })()}
-<div class="stats" style="margin-top:18px"><div class="stat"><b>${doneN}<small style="font-size:16px"> / ${L.length}</small></b><span>уроків пройдено</span></div><div class="stat"><b>${St.streak()}</b><span>днів поспіль</span></div><div class="stat"><b>${U.mins(st.days[St.day()])}</b><span>хвилин гри сьогодні</span></div></div>
-${self ? `<p class="small mut" style="margin-top:12px">◐ ${self} уроків пройдено без перевірки слухом. Вони повертатимуться в повторення, поки я не почую, що виходить.</p>` : ''}</div></div>
+${(() => { const w = St.week(); return `<p class="small" style="margin:14px 0 0">🎯 Ціль тижня: <b>${w.done} з ${w.need}</b> днів по ${st.goalMin} хв${w.done >= w.need ? ' - виконано!' : ''} <button class="link" data-a="progress" data-b="diary">Щоденник</button></p>`; })()}
+<div class="stats" style="margin-top:18px"><div class="stat"><b>${doneN}<small style="font-size:16px"> / ${L.length}</small></b><span>уроків пройдено</span></div><div class="stat"><b>${St.streak()}</b><span>${U.w(St.streak(), 'day')} поспіль</span></div><div class="stat"><b>${U.mins(st.days[St.day()])}</b><span>${U.w(U.mins(st.days[St.day()]), 'min')} гри сьогодні</span></div></div>
+${self ? `<p class="small mut" style="margin-top:12px">◐ ${U.nw(self, 'les')} пройдено без перевірки слухом. ${self === 1 ? 'Він повертатиметься' : 'Вони повертатимуться'} в повторення, поки я не почую, що виходить.</p>` : ''}</div></div>
 <div style="margin-top:16px">${window.Practice ? window.Practice.weekLine() : ''}</div>
 ${window.Progress && Progress.todayLine() ? `<div style="margin-top:16px">${Progress.todayLine()}</div>` : ''}
-<div class="grid" style="margin-top:16px">
+${Object.values(st.days).filter(v => v > 0).length >= 14 ? '' : `<div class="grid" style="margin-top:16px">
 <div class="card"><p class="eyebrow">Чесно</p><p>Я чую ноти, акорди й ритм, але <b>не бачу рук</b>. Тому в уроках є пункти «перевір сам». Найкраще для постави: 1-2 уроки з живим учителем на початку.</p></div>
-<div class="card"><p class="eyebrow">Пальці</p><p>Кінчики пальців спершу болять: шкіра звикає за 2-4 тижні. Грай короткими підходами. <b>Сильний біль, біль у зап'ясті чи оніміння: зупинись.</b></p><p class="small mut">Джерело: ${U.srcLinks(SRC, ['pain'])}</p></div></div>`;
+<div class="card"><p class="eyebrow">Пальці</p><p>Кінчики пальців спершу болять: шкіра звикає за 2-4 тижні. Грай короткими підходами. <b>Сильний біль, біль у зап'ясті чи оніміння: зупинись.</b></p><p class="small mut">Джерело: ${U.srcLinks(SRC, ['pain'])}</p></div></div>`}`;
     if ($('startS')) $('startS').onclick = () => U.go('session');
     el.querySelectorAll('[data-g]').forEach(b => { b.onclick = () => { const [a, t] = b.dataset.g.split(':'); U.go(a, t); }; });
     el.querySelectorAll('[data-a]').forEach(b => { b.onclick = () => U.go(b.dataset.a, b.dataset.b); });
@@ -98,6 +100,12 @@ ${window.Progress && Progress.todayLine() ? `<div style="margin-top:16px">${Prog
       $('sOut').onclick = () => finish(true);
       const body = $('sBody');
       if (x.type === 'lesson') { clean = player(body, x.l, { session: true, onDone: () => { k++; show(); } }); return; }
+      if (x.type === 'ear') {
+        body.innerHTML = `<h2>${x.t}</h2><p class="mut">Без цієї перевірки я можу помилятися, коли кажу «правильно» чи «ні». Займе хвилину.</p><div id="stp" style="margin-top:14px"></div><div class="nav"><span class="why" id="why">Зіграй шість струн, і кнопка «Далі» відкриється</span><button id="skipR">Пропустити</button><button class="main big" id="nextB" disabled>Далі →</button></div>`;
+        U.earCheck($('stp'), () => { $('nextB').disabled = false; $('why').textContent = ''; });
+        $('nextB').onclick = $('skipR').onclick = () => { k++; show(); };
+        return;
+      }
       if (x.type === 'minute') {
         body.innerHTML = `<h2>${x.t}</h2><p class="mut">Так пальці звикають самі: щодня одна хвилина, і число зростає. Рахую лише правильні акорди.</p><div id="stp" style="margin-top:14px"></div><div class="nav"><span class="why" id="why">Пограй хвилину, і кнопка «Далі» відкриється</span><button id="skipR">Пропустити</button><button class="main big" id="nextB" disabled>Далі →</button></div>`;
         clean = window.Practice.switchTab($('stp'), { a: x.a, b: x.b, onEnd: () => { $('nextB').disabled = false; $('why').textContent = ''; } });
@@ -300,10 +308,10 @@ ${stages.map(sg => { const ls = L.filter(l => l.stage === sg), d = ls.filter(l =
   // ---------- Тюнер і вправи ----------
   U.screens.tools = (el, tab) => {
     const P = window.Practice;
-    // Вкладки згруповано: що налаштувати, що потренувати, що пограти. Остання відкрита запам'ятовується.
+    // Вкладки згруповано: налаштувати, потренувати, довідник. Ігри (пісня й мелодія по колу, гра з гуртом) - на сторінці «Гра». Остання відкрита запам'ятовується.
     const G = [['Налаштувати', [['tuner', 'Тюнер'], ['metro', 'Метроном']]],
       ['Тренажери', [['blind', 'Наосліп'], ['fret', 'Ноти на грифі'], ['switch', 'Переходи акордів'], ['warm', 'Розминка'], ['rhythm', 'Ритм'], ['guess', 'Вгадай на слух']]],
-      ['Грати', [['sloop', 'Пісня по колу'], ['loop', 'Мелодія по колу'], ['chords', 'Акорди'], ['band', 'Гра з гуртом']]]];
+      ['Довідник', [['chords', 'Акорди']]]];
     el.innerHTML = `<h2>Тюнер і вправи</h2><div class="tgrps">${G.map(([g, ts]) => `<div class="tgrp"><small>${g}</small><div class="tabs">${ts.map(([k, t]) => `<button data-t="${k}">${t}</button>`).join('')}</div></div>`).join('')}</div><div id="toolB"></div>`;
     let clean = null;
     // tab може мати уточнення після двокрапки: 'switch:Em-Am' (пара акордів), 'loop:fpAm' (яка мелодія). Це зі сторінки «Мій прогрес».
@@ -312,7 +320,7 @@ ${stages.map(sg => { const ls = L.filter(l => l.stage === sg), d = ls.filter(l =
       if (clean) clean(); clean = null; E.listen(null); E.quiet();
       el.querySelectorAll('.tgrps [data-t]').forEach(x => x.classList.toggle('on', x.dataset.t === t));
       if (st.toolTab !== t) { st.toolTab = t; St.save(); }
-      clean = ({ tuner: tunerTab, metro: metroTab, chords: chordsTab, band: bandTab, switch: P.switchTab, loop: P.loopTab, sloop: P.songLoopTab, blind: P.blindTab, warm: P.warmTab, guess: P.guessTab, rhythm: P.rhythmTab, fret: P.notesTab })[t]($('toolB'), arg);
+      clean = ({ tuner: tunerTab, metro: metroTab, chords: chordsTab, switch: P.switchTab, blind: P.blindTab, warm: P.warmTab, guess: P.guessTab, rhythm: P.rhythmTab, fret: P.notesTab })[t]($('toolB'), arg);
     };
     el.querySelectorAll('.tgrps [data-t]').forEach(b => { b.onclick = () => pick(b.dataset.t); });
     const ok = k => G.some(([, ts]) => ts.some(x => x[0] === k));
@@ -356,6 +364,7 @@ ${stages.map(sg => { const ls = L.filter(l => l.stage === sg), d = ls.filter(l =
     el.querySelectorAll('[data-s]').forEach(b => { b.onclick = () => E.playNotes(Steps.shape(b.dataset.s), 0.5); });
     el.querySelectorAll('[data-l]').forEach(b => { b.onclick = () => U.go('lesson', b.dataset.l); });
   }
+  U.bandTab = bandTab;
   function bandTab(el) {
     const B = window.Band;
     el.innerHTML = `<div class="card"><p class="mut">Барабани й бас грає програма. Ти граєш акорди. Почни повільно.</p><div class="row"><label>Акорди <select id="bs">${B.SEQ.map((q, i) => `<option value="${i}">${q.join(' – ')}</option>`).join('')}</select></label>

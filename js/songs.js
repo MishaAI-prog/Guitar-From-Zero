@@ -85,7 +85,7 @@
       $('trk').value = tracks.reduce((a, t, i) => t.notes.length > tracks[a].notes.length ? i : a, 0);
       $('mk').onclick = () => {
         const lv = +$('lvl').value, mel = S.simplify(S.melody(tracks[+$('trk').value].notes), [0.4, 0.25, 0][lv]), ar = S.arrange(mel, [5, 7, 12][lv]);
-        chunks($('mw'), ar.notes, ar.folded ? `${ar.folded} нот перенесено на октаву, щоб вони вмістилися.` : '');
+        chunks($('mw'), ar.notes, ar.folded ? `${U.nw(ar.folded, 'note')} перенесено на октаву, щоб вони вмістилися.` : '');
       };
     }
     async function audioSong(el2, r) {

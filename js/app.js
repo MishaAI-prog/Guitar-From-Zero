@@ -25,21 +25,29 @@
   $('zoomB').onclick = () => setZoom(0);
   addEventListener('keydown', e => { if (!e.ctrlKey || e.altKey) return; if (e.key === '+' || e.key === '=') { e.preventDefault(); setZoom(1); } else if (e.key === '-' || e.key === '_') { e.preventDefault(); setZoom(-1); } else if (e.key === '0') { e.preventDefault(); st.zoom = 1; St.save(); zoom(); } });
   zoom();
+  // Налаштування (сніг, розмір, тема, повний екран) сховано під однією кнопкою, щоб меню зліва вміщалося без прокрутки.
+  $('setB').onclick = () => { const p = $('setP'); p.hidden = !p.hidden; $('setB').setAttribute('aria-expanded', String(!p.hidden)); };
   // довідка
   $('helpB').onclick = () => { $('help').showModal(); $('help').scrollTop = 0; }; // відкривати з початку, а не там, де кнопка «Зрозуміло»
   $('helpX').onclick = () => $('help').close();
   $('help').addEventListener('close', () => { if (!st.seen) { st.seen = true; St.save(); } });
   // що нового: список змін; після оновлення показуємо один раз
   const N = window.News || [];
-  const li = a => a.map(t => `<li>${U.esc(t)}</li>`).join('');
+  // Коротко: лише перше речення кожного пункту. Повний текст - кнопкою «Детальніше».
+  let full = false;
+  const short = t => { const s = t.split(/(?<=[.!?])\s+(?=[А-ЯІЇЄҐA-Z«0-9])/)[0]; return s.length > 150 ? s.slice(0, 140).replace(/\s+\S*$/, '') + '…' : s; };
+  const li = a => a.map(t => `<li>${U.esc(full ? t : short(t))}</li>`).join('');
   // Показуємо коротко: після оновлення лише нове (чого ще не бачив), інакше 3 останні записи. Решта за кнопкою «Показати раніші».
   const drawNews = (fresh) => {
     let k = fresh ? N.findIndex(n => n.id === st.newsSeen) : -1; if (k < 1) k = Math.min(3, N.length);
     const one = n => `<section class="news"><h3>${U.esc(n.date)}</h3>${n.added.length ? `<p class="small mut">Нове</p><ul>${li(n.added)}</ul>` : ''}${n.fixed.length ? `<p class="small mut">Виправлено</p><ul>${li(n.fixed)}</ul>` : ''}</section>`;
-    $('newsL').innerHTML = N.slice(0, k).map(one).join('') + (k < N.length ? '<button class="ghost" id="newsMore" style="margin-top:12px">Показати раніші зміни</button>' : '');
-    const m = $('newsMore'); if (m) m.onclick = () => { $('newsL').innerHTML = N.map(one).join(''); };
+    const more = full ? '' : '<button class="ghost" id="newsFull" style="margin:12px 8px 0 0">Детальніше</button>';
+    $('newsL').innerHTML = N.slice(0, k).map(one).join('') + more + (k < N.length ? '<button class="ghost" id="newsMore" style="margin-top:12px">Показати раніші зміни</button>' : '');
+    const m = $('newsMore'); if (m) m.onclick = () => { k = N.length; $('newsL').innerHTML = N.map(one).join('') + more; bindFull(); };
+    const bindFull = () => { const f = $('newsFull'); if (f) f.onclick = () => { full = true; $('newsL').innerHTML = N.slice(0, k).map(one).join(''); }; };
+    bindFull();
   };
-  const openNews = fresh => { drawNews(fresh === true); $('news').showModal(); $('news').scrollTop = 0; };
+  const openNews = fresh => { full = false; drawNews(fresh === true); $('news').showModal(); $('news').scrollTop = 0; };
   $('newsB').onclick = () => openNews(false);
   $('newsC').onclick = () => $('news').close();
   $('newsX').onclick = () => $('news').close();

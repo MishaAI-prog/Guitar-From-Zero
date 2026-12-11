@@ -31,7 +31,7 @@ ${micNote()}
       if (!done) return say('sfb', 'Зупинено. Не рахую.', 'mut');
       const v = st.oneMin[key()] || { best: 0 }; const rec = n > v.best;
       st.oneMin[key()] = { best: Math.max(n, v.best), last: n, day: St.day() }; St.log({ k: 'minute', pair: key(), n }); best();
-      say('sfb', n === 0 ? 'Я не почув жодного правильного акорду. Перевір слух (смужка вгорі) і грай по одному чіткому удару.' : `Хвилина минула: <b>${n}</b> правильних акордів.` + (rec ? ' Це новий рекорд!' : '') + (n >= 60 ? ' Ти вже досяг мети (60). Можна брати іншу пару.' : ' Повторюй цю вправу щодня, і число зростатиме.'), n ? 'ok' : 'bad');
+      say('sfb', n === 0 ? 'Я не почув жодного правильного акорду. Перевір слух (смужка вгорі) і грай по одному чіткому удару.' : `Хвилина минула: <b>${n}</b> ${U.pl(n, 'правильний акорд', 'правильні акорди', 'правильних акордів')}.` + (rec ? ' Це новий рекорд!' : '') + (n >= 60 ? ' Ти вже досяг мети (60). Можна брати іншу пару.' : ' Повторюй цю вправу щодня, і число зростатиме.'), n ? 'ok' : 'bad');
       if (opt && opt.onEnd) opt.onEnd(n);
     }
     $('sg').onclick = () => {
@@ -353,10 +353,10 @@ ${micNote()}
     if (!st.wk || st.wk.w !== k.w) st.wk = { w: k.w, id: task.id, v: -1, e: 0, tries: 0, day: '' };
     return { task, me: st.wk };
   }
-  const wkText = (task, v, e) => v < 0 ? 'ще не пробував' : task.blind ? `влучив ${v} з 12${e ? `, промахів ${e}` : ''}` : `${v} змін`;
-  function weekLine() {
+  const wkText = (task, v, e) => v < 0 ? 'ще не пробував' : task.blind ? `влучив ${v} з 12${e ? `, промахів ${e}` : ''}` : U.nw(v, 'chg');
+  function weekLine(here) {
     const { task, me } = week();
-    return `<div class="card wkC"><p class="eyebrow">🏆 Виклик тижня</p><p style="margin:4px 0"><b>${task.t}</b></p><p class="small mut" style="margin:0 0 10px">У друга цього тижня той самий виклик. Твій найкращий: <b>${wkText(task, me.v, me.e)}</b>. Порівняй файлом у «Моя гітара» → «Щоденник».</p><button class="main" data-g="challenge">Спробувати</button></div>`;
+    return `<div class="card wkC"><p class="eyebrow">🏆 Виклик тижня</p><p style="margin:4px 0"><b>${task.t}</b></p><p class="small mut" style="margin:0 0 10px">У друга цього тижня той самий виклик. Твій найкращий: <b>${wkText(task, me.v, me.e)}</b>. ${here ? 'Порівняти можна файлом, нижче.' : 'Порівняй файлом у «Мій прогрес» → «З другом».'}</p><button class="main" data-g="challenge">Спробувати</button></div>`;
   }
   U.screens.challenge = el => {
     const { task, me } = week(); let clean = null;

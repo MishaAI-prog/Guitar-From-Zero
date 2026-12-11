@@ -142,7 +142,7 @@ ${s.check ? `<div><h3 style="margin-top:0">Перевір себе</h3><p class=
     const T = () => st.quickT || 6;
     el.innerHTML = `<p class="say">${s.text}</p>${micNote()}
 <div class="grid"><div class="card" style="text-align:center"><p class="eyebrow">Грай акорд</p><div class="bigchord" id="bc">?</div>
-<div class="qbar"><i id="qb"></i></div><p class="mut" id="nx">${list.length} акордів · на кожен ${T()} с</p><div class="dots" id="dt" style="justify-content:center"></div></div>
+<div class="qbar"><i id="qb"></i></div><p class="mut" id="nx">${U.nw(list.length, 'chord')} · на кожен ${T()} с</p><div class="dots" id="dt" style="justify-content:center"></div></div>
 <div class="board" id="brd" hidden></div></div>${fbHtml}
 <div class="row"><button id="go" class="main big">Старт</button><button id="hint" class="b2" disabled><b>Підказка</b><small>показати схему</small></button><span class="grow"></span>${selfBtn(o.pass).html}</div>`;
     selfBtn(o.pass).bind();
@@ -197,7 +197,7 @@ ${s.check ? `<div><h3 style="margin-top:0">Перевір себе</h3><p class=
     const big = c => `<span>${c[0]}<small>струна</small></span>` + (c[1] ? `<span>${c[1]}<small>лад</small></span>` : '');
     el.innerHTML = `<p class="say">${s.text}</p>${micNote()}
 <div class="grid"><div class="card" style="text-align:center"><p class="eyebrow">Не дивись на гриф: дивись сюди</p><div class="bigchord blindT" id="bc">?</div><p class="mut" id="bn">&nbsp;</p>
-<div class="qbar"><i id="qb"></i></div><p class="mut" id="nx">${n} разів · на кожен ${T()} с</p><div class="dots" id="dt" style="justify-content:center"></div></div>
+<div class="qbar"><i id="qb"></i></div><p class="mut" id="nx">${U.nw(n, 'time')} · на кожен ${T()} с</p><div class="dots" id="dt" style="justify-content:center"></div></div>
 <div class="board" id="brd" hidden></div></div>${fbHtml}
 <div class="row"><button id="go" class="main big">Старт</button><button id="hint" class="b2" disabled><b>Підказка</b><small>показати на грифі</small></button><span class="grow"></span>${selfBtn(o.pass).html}</div>
 <p class="unsure">Я не бачу, чи ти дивишся на руки. Це чесна гра з собою: можна навіть заплющити очі.</p>`;
@@ -269,7 +269,7 @@ ${s.check ? `<div><h3 style="margin-top:0">Перевір себе</h3><p class=
     const lab = k => sub === 2 ? (k % 2 ? 'і' : String(k / 2 + 1)) : String(k + 1);
     const cells = n => Array.from({ length: n }, (_, k) => `<i data-k="${k}"><b>${lab(k)}</b><small></small></i>`).join('');
     el.innerHTML = `<p class="say">${s.text}</p>${micNote()}<div class="card rh" style="text-align:center">
-<ol class="rhHow"><li><b>Натисни «Старт»</b>.</li><li><b>Слухай</b> 4 клацання, поки не грай.</li><li><b>Грай</b>: один удар разом із кожним клацанням, ${count} разів.${sub === 2 ? ' Клацання йдуть удвічі частіше: рахуй «раз-і-два-і-три-і-чотири-і».' : ' Рахуй «раз-два-три-чотири».'} Клітинка, що світиться, показує, де ти.</li></ol>
+<ol class="rhHow"><li><b>Натисни «Старт»</b>.</li><li><b>Слухай</b> 4 клацання, поки не грай.</li><li><b>Грай</b>: один удар разом із кожним клацанням, ${U.nw(count, 'time')}.${sub === 2 ? ' Клацання йдуть удвічі частіше: рахуй «раз-і-два-і-три-і-чотири-і».' : ' Рахуй «раз-два-три-чотири».'} Клітинка, що світиться, показує, де ти.</li></ol>
 <p class="eyebrow" style="margin:10px 0 4px">Слухай</p><div class="beats cnt" id="cnt">${[1, 2, 3, 4].map(n => `<i>${n}</i>`).join('')}</div>
 <p class="eyebrow" style="margin:6px 0 4px">Грай</p><div class="beats rhB" id="bt">${cells(count)}</div>
 <p class="mut" id="ph">Зелене - вчасно, жовте - рано чи пізно, червоне - удару не було.</p></div>${fbHtml}

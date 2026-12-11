@@ -15,14 +15,14 @@
       .filter(x => x.n >= 4 && x.no >= 2 && x.no / x.n >= 0.25).sort((a, b) => b.no / b.n - a.no / a.n).slice(0, 6);
     if (nm.length) out.push({ sev: Math.max(...nm.map(x => x.no / x.n)), t: 'Ноти, які часто не виходять',
       saw: 'Коли треба було зіграти ці ноти, я часто чув іншу:',
-      list: nm.map(x => `струна ${x.s}, ${x.f ? 'лад ' + x.f : 'відкрита'} (нота ${C.nameOf(C.midiAt(x.s, x.f))}) - не та нота ${x.no} раз${x.no < 5 ? 'и' : 'ів'} із ${x.n}`),
+      list: nm.map(x => `струна ${x.s}, ${x.f ? 'лад ' + x.f : 'відкрита'} (нота ${C.nameOf(C.midiAt(x.s, x.f))}) - не та нота ${U.nw(x.no, 'time')} із ${x.n}`),
       mean: 'Палець ще не запам\'ятав, де ця нота: стає не на той лад або зачіпає сусідню струну.',
       todo: 'Пограй «Наосліп» 2-3 хвилини. Ці ноти там і в «Хвилині наосліп» у занятті трапляються частіше, поки не почнуть виходити.',
       go: [['Потренувати наосліп', 'tools', 'blind'], ['Ноти на грифі', 'tools', 'fret']] });
     // 2. Переходи акордів: найповільніші пари (мета з джерела - близько 60 за хвилину).
     const om = Object.entries(st.oneMin).filter(([, v]) => v.best < 40).sort((a, b) => a[1].best - b[1].best).slice(0, 3);
     om.forEach(([k, v]) => { const [a, b] = k.split('-'); out.push({ sev: 1 - v.best / 60, t: `Повільна зміна акордів ${a} і ${b}`,
-      saw: `За хвилину ти встигаєш чисто змінити ${a} на ${b} і назад щонайбільше ${v.best} раз${v.best % 10 >= 2 && v.best % 10 <= 4 && (v.best < 10 || v.best > 20) ? 'и' : 'ів'} (останній раз ${v.last}, ${+v.day.slice(8)}.${v.day.slice(5, 7)}).`,
+      saw: `За хвилину ти встигаєш чисто змінити ${a} на ${b} і назад щонайбільше ${U.nw(v.best, 'time')} (останній раз ${v.last}, ${+v.day.slice(8)}.${v.day.slice(5, 7)}).`,
       mean: `У пісні з цими акордами ти не встигатимеш переставити пальці й збиватимешся. Добрий результат - близько 60, тобто одна зміна за секунду.`,
       todo: 'Щодня одна «Хвилина переходів» на цій парі. Шукай палець, який можна не знімати, і переставляй решту разом.',
       go: [['Хвилина переходів ' + a + ' ↔ ' + b, 'tools', 'switch:' + k]] }); });
@@ -31,8 +31,8 @@
     L().filter(l => st.done[l.id]).map(l => {
       const b = st.best[l.id], why = [];
       if (st.done[l.id] === 'self') why.push('ти пройшов його кнопкою «Пройти без перевірки», тому я не чув, чи він у тебе виходить');
-      if (b && b.s < 3) why.push(`ти пройшов його на ${'★'.repeat(b.s)}${'☆'.repeat(3 - b.s)}: було ${b.e} помилок (три зірки - коли помилок майже немає)`);
-      if (bad[l.id]) why.push(`у повторенні він не вийшов ${bad[l.id]} раз${bad[l.id] > 1 && bad[l.id] < 5 ? 'и' : bad[l.id] >= 5 ? 'ів' : ''}: за кілька днів трохи забулося`);
+      if (b && b.s < 3) why.push(`ти пройшов його на ${'★'.repeat(b.s)}${'☆'.repeat(3 - b.s)}: було ${U.nw(b.e, 'err')} (три зірки - коли помилок майже немає)`);
+      if (bad[l.id]) why.push(`у повторенні він не вийшов ${U.nw(bad[l.id], 'time')}: за кілька днів трохи забулося`);
       return { l, why, sev: (st.done[l.id] === 'self' ? 0.5 : 0) + (b ? (3 - b.s) * 0.15 : 0) + (bad[l.id] || 0) * 0.2 };
     }).filter(x => x.why.length).sort((a, b) => b.sev - a.sev).slice(0, 4)
       .forEach(x => out.push({ sev: Math.min(1, x.sev), t: 'Урок «' + x.l.t.replace(/[«»]/g, '') + '» ще не закріплено',
@@ -43,14 +43,14 @@
     // 4. Ритм: останні 5 спроб, де відомо, скільки ударів було.
     const rh = log('rhythm').filter(e => e.n).slice(-5);
     if (rh.length >= 2) { const p = pct(rh.reduce((a, e) => a + e.ok, 0), rh.reduce((a, e) => a + e.n, 0)); if (p < 80) out.push({ sev: 1 - p / 100, t: 'Удари не в такт',
-      saw: `У вправі «Ритм» (останні ${rh.length} спроби) разом із клацанням метронома було лише ${p}% твоїх ударів.`,
+      saw: `У вправі «Ритм» (останні ${U.nw(rh.length, 'try')}) разом із клацанням метронома було лише ${p}% твоїх ударів.`,
       mean: 'Ти поспішаєш або запізнюєшся. У пісні це звучить як збій, і з гуртом розійдешся.',
       todo: 'Вправа «Ритм» повільно. Бий разом із клацанням, а не після нього. Після вправи я пишу, поспішаєш ти чи запізнюєшся.',
       go: [['Потренувати ритм', 'tools', 'rhythm']] }); }
     // 5. Наосліп: останні 5 спроб.
     const bl = log('blind').slice(-5);
     if (bl.length >= 2) { const p = pct(bl.reduce((a, e) => a + e.on, 0), bl.reduce((a, e) => a + e.n, 0)); if (p < 80) out.push({ sev: 1 - p / 100, t: 'Не влучаєш у струну, не дивлячись',
-      saw: `У вправі «Наосліп» (останні ${bl.length} спроби) ти вчасно зіграв потрібну струну чи лад лише в ${p}% випадків.`,
+      saw: `У вправі «Наосліп» (останні ${U.nw(bl.length, 'try')}) ти вчасно зіграв потрібну струну чи лад лише в ${p}% випадків.`,
       mean: 'Рука ще шукає струну очима. Коли граєш пісню й дивишся в текст, через це будуть промахи.',
       todo: '«Наосліп» по 2-3 хвилини: повільно й точно, швидкість прийде сама.',
       go: [['Потренувати наосліп', 'tools', 'blind']] }); }
@@ -63,7 +63,7 @@
     const nt = Object.values(st.notes).reduce((a, v) => [a[0] + v[0], a[1] + v[1]], [0, 0]);
     if (nt[0] + nt[1] >= 20) g.push(`ноти правильно в ${pct(nt[0], nt[0] + nt[1])}% випадків`);
     const s3 = Object.values(st.best).filter(b => b.s === 3).length;
-    if (s3) g.push(`${s3} уроків на ★★★`);
+    if (s3) g.push(`${U.nw(s3, 'les')} на ★★★`);
     return g.length ? `<p class="small" style="margin:0">💪 Що вже добре: ${g.join(' · ')}.</p>` : '';
   }
   function weakTab(el) {
@@ -118,8 +118,8 @@ ${w.length ? `<div class="wk-list">${w.map((x, i) => `<div class="card wkI"><div
     return { svg: `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="${esc(s.t)}"><text x="${l - 30}" y="12" class="ct">${esc(s.unit)}</text>${grid}${goal}${body}${ticks}</svg>`, pts };
   }
   function trend(s, pts, range) {
-    if (s.bars) { const sum = pts.reduce((a, p) => a + p.v, 0), n = pts.filter(p => p.v > 0).length; return `За цей час ти грав <b>${n} дн.</b>, разом <b>${sum} хв</b>${n ? `, у середньому ${Math.round(sum / n)} хв за день гри` : ''}.`; }
-    if (s.id === 'les') return `Зараз пройдено <b>${pts[pts.length - 1].v}</b> уроків.`;
+    if (s.bars) { const sum = pts.reduce((a, p) => a + p.v, 0), n = pts.filter(p => p.v > 0).length; return `За цей час ти грав <b>${U.nw(n, 'day')}</b>, разом <b>${sum} хв</b>${n ? `, у середньому ${Math.round(sum / n)} хв за день гри` : ''}.`; }
+    if (s.id === 'les') return `Зараз пройдено <b>${U.nw(pts[pts.length - 1].v, 'les')}</b>.`;
     const u = s.unit === '%' ? '%' : '';
     if (pts.length < 2) return `Поки є лише один день: <b>${pts[0].v}${u}</b>. Пограй цю вправу ще в інші дні, і тут буде видно, чи ростеш.`;
     const a = pts[0].v, b = pts[pts.length - 1].v, best = Math.max(...pts.map(p => p.v)), d = b - a;
@@ -144,9 +144,12 @@ ${w.length ? `<div class="wk-list">${w.map((x, i) => `<div class="card wkI"><div
 
   U.screens.progress = (el, tab) => {
     el.innerHTML = `<h2>Мій прогрес</h2><div class="tabs" id="pt"></div><div id="pb"></div>`;
-    const pick = t => { (t === 'chart' ? chartTab : weakTab)($('pb')); };
-    U.tabs($('pt'), [['weak', 'Слабкі місця'], ['chart', 'Графік']], tab === 'chart' ? 'chart' : 'weak', pick);
-    pick(tab === 'chart' ? 'chart' : 'weak');
+    // Щоденник (хвилини, ціль тижня, рекорди) і «З другом» (виклик тижня, порівняння файлом) переїхали сюди з «Моя гітара».
+    const T = [['weak', 'Слабкі місця'], ['chart', 'Графік'], ['diary', 'Щоденник'], ['friend', 'З другом']];
+    const pick = t => { ({ weak: weakTab, chart: chartTab, diary: U.diary, friend: U.friend })[t]($('pb')); };
+    const t0 = T.some(x => x[0] === tab) ? tab : 'weak';
+    U.tabs($('pt'), T, t0, pick);
+    pick(t0);
   };
   // Рядок на «Сьогодні»: одне найслабше місце з кнопкою.
   function todayLine() {

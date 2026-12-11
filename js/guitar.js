@@ -6,8 +6,8 @@
   U.screens.guitar = (el, tab) => {
     el.innerHTML = `<p class="eyebrow">Yamaha Pacifica 012 · Behringer UMC202HD</p><h2>Моя гітара</h2><div class="tabs" id="gt"></div><div id="gb"></div>`;
     let clean = null;
-    const pick = t => { if (clean) clean(); clean = null; E.listen(null); E.quiet(); clean = ({ connect, live, ear, wav, diary, backup })[t]($('gb')); };
-    U.tabs($('gt'), [['connect', 'Підключення'], ['live', 'Що я граю'], ['ear', 'Перевірка слуху'], ['wav', 'Звук для перевірки'], ['diary', 'Щоденник'], ['backup', 'Прогрес']], tab || 'connect', pick);
+    const pick = t => { if (clean) clean(); clean = null; E.listen(null); E.quiet(); clean = ({ connect, live, ear, wav, backup })[t]($('gb')); };
+    U.tabs($('gt'), [['connect', 'Підключення'], ['live', 'Що я граю'], ['ear', 'Перевірка слуху'], ['wav', 'Звук для перевірки'], ['backup', 'Резервна копія']], tab || 'connect', pick);
     pick(tab || 'connect');
     return () => { if (clean) clean(); };
   };
@@ -99,7 +99,8 @@
   }
 
   // ---------- перевірка слуху: чи правильно програма чує шість відкритих струн ----------
-  function ear(el) {
+  U.earCheck = ear; // також перший крок заняття, поки перевірку не пройдено
+  function ear(el, onDone) {
     const order = [6, 5, 4, 3, 2, 1]; let k = 0, res = {}, miss = 0;
     el.innerHTML = `<div class="card"><h3 style="margin-top:0">Чи правильно я чую твою гітару?</h3>
 <p>Зіграй по черзі шість відкритих струн, від товстої до тонкої. Якщо всі шість я почую правильно, моїм «правильно» і «неправильно» можна довіряти.</p>
@@ -111,7 +112,7 @@ ${st.ear ? `<p class="small mut">Остання перевірка: ${st.ear.day
     const say = (t, c) => { $('fb').innerHTML = t; $('fb').className = 'fb ' + (c || ''); };
     const draw = () => { $('es').innerHTML = order.map((s, i) => `<button class="${i === k ? 'on' : ''} ${res[s] === true ? 'ok' : ''}" disabled>${C.nameOf(C.OPEN[s])}<small>${res[s] === true ? '✓' : res[s] === false ? '✗' : 'струна ' + s}</small></button>`).join(''); };
     function done() {
-      E.listen(null); const ok = order.filter(s => res[s] === true).length; st.ear = { day: St.day(), ok }; St.save(); draw();
+      E.listen(null); const ok = order.filter(s => res[s] === true).length; st.ear = { day: St.day(), ok }; St.save(); draw(); if (onDone) onDone(ok);
       say(ok === 6 ? '✓ Усі шість струн я почув правильно. Можна довіряти перевіркам у уроках.' : `Правильно почув ${ok} з 6. Перевір кабель і гучність (вкладка «Підключення») і спробуй ще. Якщо знову так, збережи «Звук для перевірки» й надішли мені.`, ok === 6 ? 'ok' : 'bad');
     }
     function listen() {
@@ -179,33 +180,39 @@ ${st.ear ? `<p class="small mut">Остання перевірка: ${st.ear.day
       wk: (P => { const { task, me } = P.week(); return { w: me.w, id: task.id, v: me.v, e: me.e }; })(window.Practice) };
   }
   function cmpRow(t, a, b) { const w = typeof a === 'number' && typeof b === 'number' ? (a > b ? 0 : a < b ? 1 : -1) : -1; return `<tr><th>${t}</th><td>${w === 0 ? '<b>' + U.esc(a) + ' 🏆</b>' : U.esc(a)}</td><td>${w === 1 ? '<b>' + U.esc(b) + ' 🏆</b>' : U.esc(b)}</td></tr>`; }
+  U.diary = diary; U.friend = friend;
   function diary(el) {
     const days = [...Array(14)].map((_, i) => St.day(13 - i)), mx = Math.max(60, ...days.map(k => st.days[k] || 0));
     const total = Math.round(Object.values(st.days).reduce((a, b) => a + b, 0) / 60), played = Object.values(st.days).filter(v => v > 0).length;
     const ch = Object.entries(st.oneMin);
     const notes = Object.values(st.notes).reduce((a, v) => [a[0] + v[0], a[1] + v[1]], [0, 0]);
     el.innerHTML = `<div class="card"><h3 style="margin-top:0">Щоденник</h3>
-<div class="stats"><div class="stat"><b>${total}</b><span>хвилин гри всього</span></div><div class="stat"><b>${played}</b><span>днів з гітарою</span></div><div class="stat"><b>${St.streak()}</b><span>днів поспіль</span></div><div class="stat"><b>${Object.keys(st.done).length}</b><span>уроків пройдено</span></div></div>
+<div class="stats"><div class="stat"><b>${total}</b><span>${U.w(total, 'min')} гри всього</span></div><div class="stat"><b>${played}</b><span>${U.w(played, 'day')} з гітарою</span></div><div class="stat"><b>${St.streak()}</b><span>${U.w(St.streak(), 'day')} поспіль</span></div><div class="stat"><b>${Object.keys(st.done).length}</b><span>${U.w(Object.keys(st.done).length, 'les')} пройдено</span></div></div>
 <p class="eyebrow" style="margin-top:18px">Хвилини гри за 14 днів</p>
 <div class="bars">${days.map(k => { const v = st.days[k] || 0; return `<div title="${k}: ${U.mins(v)} хв"><small>${v ? U.mins(v) : ''}</small><i style="height:${Math.round(v / mx * 100)}%"></i><small>${k.slice(8)}</small></div>`; }).join('')}</div>
 <p class="small mut">Хвилини рахуються, коли я чую струни (слух увімкнено).</p>
 <h3>Ціль на тиждень</h3>
-<div class="row">Грати <select id="gMin">${[10, 15, 20, 30, 45, 60].map(v => `<option value="${v}">${v} хв</option>`).join('')}</select> на день, <select id="gDays">${[3, 4, 5, 6, 7].map(v => `<option value="${v}">${v} днів</option>`).join('')}</select> на тиждень</div>
+<div class="row">Грати <select id="gMin">${[10, 15, 20, 30, 45, 60].map(v => `<option value="${v}">${v} хв</option>`).join('')}</select> на день, <select id="gDays">${[3, 4, 5, 6, 7].map(v => `<option value="${v}">${U.nw(v, 'day')}</option>`).join('')}</select> на тиждень</div>
 <div id="wk"></div>
 <h3>Рекорди</h3><ul class="flist">
 <li><b>Переходи акордів:</b> ${ch.length ? ch.map(([k, v]) => `${k.replace('-', ' ↔ ')}: ${v.best}`).join(' · ') : 'ще немає'}</li>
 <li><b>Розминка 1-2-3-4:</b> темп ${st.warmBpm}</li>
 <li><b>Гра «Ноти летять»:</b> ${(g => g.levels || g.streak ? `зірок ${g.stars} (рівнів пройдено ${g.levels}), найбільше очок ${g.best}${g.streak ? `, найдовша серія «без кінця» ${g.streak}` : ''}` : 'ще не грав')(gameRec())}</li>
-<li><b>Ноти в уроках:</b> ${notes[0] + notes[1] ? `правильно ${notes[0]} з ${notes[0] + notes[1]} (${Math.round(notes[0] / (notes[0] + notes[1]) * 100)}%)` : 'ще немає'}</li></ul></div>
-<div class="card" style="margin-top:16px"><h3 style="margin-top:0">Змагання з другом</h3>
-<p>Збережи свої результати у файл і надішли другу (наприклад, у Telegram). Він надішле свій, ти відкриєш його тут і побачиш, хто попереду. Програма сама нічого не надсилає в інтернет.</p>
-<div class="row"><label>Твоє ім'я <input id="fn" maxlength="30" value="${U.esc(st.myName || '')}"></label><button class="main" id="fs">Зберегти мої результати</button><button id="foB">Відкрити результати друга</button><input type="file" id="fo" accept=".json,application/json" hidden></div><div id="fc"></div></div>`;
+<li><b>Ноти в уроках:</b> ${notes[0] + notes[1] ? `правильно ${notes[0]} з ${notes[0] + notes[1]} (${Math.round(notes[0] / (notes[0] + notes[1]) * 100)}%)` : 'ще немає'}</li></ul></div>`;
     const wk = () => { const w = St.week(), names = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];
       $('wk').innerHTML = `<div class="week">${w.days.map((d, i) => `<div class="${d.ok ? 'ok' : ''}${d.today ? ' now' : ''}${d.future ? ' fut' : ''}" title="${d.k}: ${U.mins(d.s)} хв"><b>${d.ok ? '✓' : d.future ? '' : U.mins(d.s)}</b><small>${names[i]}</small></div>`).join('')}</div>
 <p>${w.done >= w.need ? `<b class="ok">Ціль тижня виконано: ${w.done} з ${w.need}!</b>` : `Виконано <b>${w.done} з ${w.need}</b> днів. ${w.days.find(d => d.today).ok ? 'Сьогодні вже є ✓' : `Сьогодні ще ${Math.max(0, st.goalMin - U.mins(w.days.find(d => d.today).s))} хв до цілі.`}`}</p>`; };
     $('gMin').value = st.goalMin; $('gDays').value = st.goalDays;
     $('gMin').onchange = () => { st.goalMin = +$('gMin').value; St.save(); wk(); }; $('gDays').onchange = () => { st.goalDays = +$('gDays').value; St.save(); wk(); };
     wk();
+  }
+  // Змагання з другом: виклик тижня (однакове завдання) і порівняння результатів файлом.
+  function friend(el) {
+    el.innerHTML = `${window.Practice.weekLine(true)}
+<div class="card" style="margin-top:16px"><h3 style="margin-top:0">Порівняти з другом</h3>
+<p>Збережи свої результати у файл і надішли другу (наприклад, у Telegram). Він надішле свій, ти відкриєш його тут і побачиш, хто попереду. Програма сама нічого не надсилає в інтернет.</p>
+<div class="row"><label>Твоє ім'я <input id="fn" maxlength="30" value="${U.esc(st.myName || '')}"></label><button class="main" id="fs">Зберегти мої результати</button><button id="foB">Відкрити результати друга</button><input type="file" id="fo" accept=".json,application/json" hidden></div><div id="fc"></div></div>`;
+    el.querySelectorAll('[data-g="challenge"]').forEach(b => { b.onclick = () => U.go('challenge'); });
     $('fn').onchange = () => { st.myName = $('fn').value.trim(); St.save(); };
     $('fs').onclick = () => { st.myName = $('fn').value.trim(); St.save(); const m = mine(st.myName); U.download(new Blob([JSON.stringify(m, null, 1)], { type: 'application/json' }), 'rezultaty-' + (m.name.replace(/[^\wа-яіїєґ]+/gi, '_') || 'ya') + '.json'); U.toast('Файл у «Завантаження». Надішли його другу.'); };
     $('foB').onclick = () => $('fo').click();
@@ -219,7 +226,7 @@ ${cmpRow('Хвилин за 7 днів', m.week, num(o.week))}${cmpRow('Хвил
 ${cmpRow('Зірок за уроки', m.stars, num(o.stars))}${cmpRow('Уроків на ★★★', m.star3, num(o.star3))}${cmpRow('Мелодія по колу: найшвидший чистий темп', m.loop, num(o.loop))}${cmpRow('Пісня по колу: найшвидший чистий темп', m.sloop, num(o.sloop))}
 ${(() => { // Виклик тижня: порівнюю, лише якщо в друга той самий тиждень і завдання
   const t = window.Practice.WEEK.find(x => x.id === m.wk.id), ow = o.wk && typeof o.wk === 'object' ? o.wk : null;
-  const txt = (v, e) => v < 0 ? 'не пробував' : t.blind ? `${v} з 12${e ? `, промахів ${e}` : ''}` : `${v} змін`;
+  const txt = (v, e) => v < 0 ? 'не пробував' : t.blind ? `${v} з 12${e ? `, промахів ${e}` : ''}` : U.nw(v, 'chg');
   if (!ow || ow.w !== m.wk.w || ow.id !== m.wk.id) return `<tr><th>Виклик тижня: ${U.esc(t.t)}</th><td>${txt(m.wk.v, m.wk.e)}</td><td>${ow ? 'інший тиждень: хай збереже файл заново' : 'старий файл: хай оновиться'}</td></tr>`;
   const a = m.wk.v, b = num(ow.v), ae = m.wk.e, be = num(ow.e), w = a > b || (a === b && ae < be) ? 0 : b > a || (a === b && be < ae) ? 1 : -1;
   return `<tr><th>Виклик тижня: ${U.esc(t.t)}</th><td>${w === 0 ? '<b>' + txt(a, ae) + ' 🏆</b>' : txt(a, ae)}</td><td>${w === 1 ? '<b>' + txt(b, be) + ' 🏆</b>' : txt(b, be)}</td></tr>`;
