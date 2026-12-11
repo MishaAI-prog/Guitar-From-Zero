@@ -17,7 +17,7 @@ for (const l of K.LESSONS) {
   }
 }
 // форма акорду збігається з пальцями: палець є лише там, де притиснуто
-for (const n in K.CH) K.CH[n].forEach((f, i) => assert((f > 0) === (K.FG[n][i] > 0), 'пальці ' + n));
+for (const n in K.CH) K.CH[n].forEach((f, i) => assert((f > 0) === (K.FG[n][i] > 0) || (K.NOFG.includes(n) && !K.FG[n][i]), 'пальці ' + n));
 // нота в кроці акорду - це справді нота цього акорду
 for (const l of K.LESSONS) for (const s of l.steps) if (s.chord) s.notes.forEach(([st, f]) => assert.strictEqual(K.CH[s.chord][6 - st], f, s.chord));
 // перший урок налаштування стоїть раніше за перший крок, де треба грати

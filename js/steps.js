@@ -193,7 +193,7 @@ ${s.check ? `<div><h3 style="margin-top:0">Перевір себе</h3><p class=
   function blind(el, s, o) {
     const pool = s.blind, n = s.n || 10, key = s.bk || 'x', OPEN = { 1: 64, 2: 59, 3: 55, 4: 50, 5: 45, 6: 40 };
     let list = [], i = 0, onTime = 0, err = 0, t0 = 0, hint = false, timer = 0, run = false;
-    const T = () => s.T || (st.blindT || {})[key] || 5; // s.T - сталий час (виклик тижня: однаково для мене й друга)
+    const T = () => s.T || (st.blindT || {})[key] || s.t0 || 5; // s.t0 - скільки дати вперше (далі підлаштовую) // s.T - сталий час (виклик тижня: однаково для мене й друга)
     const mark = (c, ok) => { const k = c[0] + '-' + c[1], v = st.notes[k] = st.notes[k] || [0, 0]; v[ok ? 0 : 1]++; };
     const make = () => { const a = []; while (a.length < n) { const c = pool[Math.floor(Math.random() * pool.length)]; const p = a[a.length - 1]; if (pool.length > 1 && p && p[0] === c[0] && p[1] === c[1]) continue; a.push(c); } return a; };
     const big = c => `<span>${c[0]}<small>струна</small></span>` + (c[1] ? `<span>${c[1]}<small>лад</small></span>` : '');

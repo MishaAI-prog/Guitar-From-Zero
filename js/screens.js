@@ -40,12 +40,14 @@
   }
   // Що буде в сьогоднішньому занятті.
   // short: коротке заняття на ~5 хвилин - налаштування, розминка й одна вправа, без нового уроку.
+  const earOk = () => !!(st.ear && st.ear.ok === 6), earTried = () => !!(st.ear && st.ear.day === St.day());
   function plan(short) {
     const t = [];
     // Налаштування на початку - лише коли урок «Налаштування» вже пройдено: новачок спершу має дізнатися, що це.
     if (st.done.tune && !St.tunedToday()) t.push({ type: 'tune', t: 'Налаштувати струни', why: 'щоб усе звучало правильно' });
-    // Перевірка слуху (6 відкритих струн) - одразу після налаштування, поки її не пройдено. Не частіше разу на день, щоб не набридала.
-    if (!short && st.done.tune && !(st.ear && st.ear.ok === 6) && !(st.ear && st.ear.day === St.day())) t.push({ type: 'ear', t: 'Перевірка слуху', why: 'один раз: чи правильно я чую твою гітару' });
+    // Перевірка слуху (6 відкритих струн) - одразу після налаштування, у кожному занятті, поки її не пройдено:
+    // без неї я не знаю, чиї «помилки» - людини чи мої. Пропустити можна лише після спроби сьогодні (якщо не виходить через кабель тощо).
+    if (st.done.tune && !earOk()) t.push({ type: 'ear', t: 'Перевірка слуху', why: 'поки не пройдено: чи правильно я чую твою гітару' });
     const warm = st.done.spider ? [byId('spider'), 1] : st.done.open ? [byId('open'), 0] : null;
     if (warm) t.push({ type: 'step', l: warm[0], i: warm[1], t: 'Розминка', why: warm[0].t });
     if (short) {
@@ -116,9 +118,9 @@ ${Object.values(st.days).filter(v => v > 0).length >= 14 ? '' : `<div class="gri
       const body = $('sBody');
       if (x.type === 'lesson') { clean = player(body, x.l, { session: true, onDone: () => { k++; show(); } }); return; }
       if (x.type === 'ear') {
-        body.innerHTML = `<h2>${x.t}</h2><p class="mut">Без цієї перевірки я можу помилятися, коли кажу «правильно» чи «ні». Займе хвилину.</p><div id="stp" style="margin-top:14px"></div><div class="nav"><span class="why" id="why">Зіграй шість струн, і кнопка «Далі» відкриється</span><button id="skipR">Пропустити</button><button class="main big" id="nextB" disabled>Далі →</button></div>`;
+        body.innerHTML = `<h2>${x.t}</h2><p class="mut">Без цієї перевірки я можу помилятися, коли кажу «правильно» чи «ні». Займе хвилину.</p><div id="stp" style="margin-top:14px"></div><div class="nav"><span class="why" id="why">Зіграй шість струн, і кнопка «Далі» відкриється</span>${earTried() ? '<button id="skipR" title="Тоді мої «правильно» і «помилка» можуть бути неточні">Пропустити</button>' : ''}<button class="main big" id="nextB" disabled>Далі →</button></div>`;
         U.earCheck($('stp'), () => { $('nextB').disabled = false; $('why').textContent = ''; });
-        $('nextB').onclick = $('skipR').onclick = () => { k++; show(); };
+        $('nextB').onclick = () => { k++; show(); }; if ($('skipR')) $('skipR').onclick = $('nextB').onclick;
         return;
       }
       if (x.type === 'minute') {
@@ -229,6 +231,8 @@ ${n ? `<p>Наступного разу: <b>${esc(n.t)}</b></p>` : ''}<p class="
     return `<div class="pwBox"><div class="seg"><button data-pw="0" class="${st.pw ? '' : 'on'}">Звичайні акорди</button><button data-pw="1" class="${st.pw ? 'on' : ''}">⚡ Пауер-акорди</button></div>
 <small class="mut">${st.pw ? `Пауер-акорд - лише 2-3 товсті струни, решту не зачіпай. Найкраще звучить зі звуком «Рок».${st.done.power2 ? '' : ' Форми вчимо в уроці «Пауер-акорди на слух».'}` : 'Повні акорди, б\'єш по всіх потрібних струнах.'}</small></div>`;
   }
+  // Урок, де я перевіряю гру, а слух на цій гітарі ще не перевірено: попереджаємо, що мої «помилки» можуть бути неточні.
+  const earWarn = s => st.done.tune && !earOk() && Steps.practical(s) ? `<p class="small warnL">⚠ Слух на твоїй гітарі ще не перевірено, тож я можу помилятися. <button class="link" data-a="guitar" data-b="ear">Перевірити (2 хвилини)</button></p>` : '';
   function player(el, l, opt) {
     let i = opt.step !== undefined ? opt.step : firstOpen(l), clean = null;
     const att = { err: 0, t: 0, ok: new Set(), t0: 0 }, onMiss = () => { att.err++; };
@@ -238,13 +242,14 @@ ${n ? `<p>Наступного разу: <b>${esc(n.t)}</b></p>` : ''}<p class="
       stopAuto(); E.onAnyHit = null;
       E.listen(null); E.quiet();
       const s = pwOf(l, l.steps[i]), k = key(l, i), had = st.pass[k]; window.curLesson = l; att.t0 = performance.now();
-      el.innerHTML = `<div class="lhead"><div class="grow"><p class="eyebrow">${esc(l.stage)}${l.by ? ' · ' + esc(l.by) : ''}</p><h2>${esc(l.t)}</h2><p class="mut">${esc(l.goal || '')}</p>${pwBox(l)}${bestLine(l)}${window.Sound ? Sound.tipLine(l) : ''}</div>
+      el.innerHTML = `<div class="lhead"><div class="grow"><p class="eyebrow">${esc(l.stage)}${l.by ? ' · ' + esc(l.by) : ''}</p><h2>${esc(l.t)}</h2><p class="mut">${esc(l.goal || '')}</p>${pwBox(l)}${earWarn(l.steps[i])}${bestLine(l)}${window.Sound ? Sound.tipLine(l) : ''}</div>
 ${opt.session ? '' : '<button id="toCourse" class="ghost">← Усі уроки</button>'}</div>
 <div class="steps">${l.steps.map((_, j) => { const p = st.pass[key(l, j)]; return `<i class="${j === i ? 'c' : p === 'self' ? 'u' : p ? 'd' : ''}" title="Крок ${j + 1}"></i>`; }).join('')}</div>
 <div class="card" id="stp"></div>
 <div class="nav"><button id="prevB" ${i ? '' : 'disabled'}>← Назад</button><span class="why" id="why"></span>${strumHint(s)}${had && Steps.practical(s) ? '<button id="skipS" class="ghost" title="Цей крок ти вже проходив. Без гри зірок за урок не буде.">Пропустити крок</button>' : ''}<button class="main big" id="nextB">${i + 1 < l.steps.length ? 'Далі →' : 'Завершити урок'}</button></div>
 <p class="src">Крок ${i + 1} з ${l.steps.length} · Джерела: ${U.srcLinks(SRC, l.src)}</p>`;
       if ($('toCourse')) $('toCourse').onclick = () => U.go('course');
+      el.querySelectorAll('.warnL [data-a]').forEach(b => { b.onclick = () => U.go(b.dataset.a, b.dataset.b); });
       el.querySelectorAll('[data-pw]').forEach(b => { b.onclick = () => { st.pw = b.dataset.pw === '1'; St.save(); show(); }; });
       let res = null;
       const o = {
@@ -325,7 +330,7 @@ ${stages.map(sg => { const ls = L.filter(l => l.stage === sg), d = ls.filter(l =
     const P = window.Practice;
     // Вкладки згруповано: налаштувати, потренувати, довідник. Ігри (пісня й мелодія по колу, гра з гуртом) - на сторінці «Гра». Остання відкрита запам'ятовується.
     const G = [['Налаштувати', [['tuner', 'Тюнер'], ['metro', 'Метроном']]],
-      ['Тренажери', [['blind', 'Наосліп'], ['fret', 'Ноти на грифі'], ['switch', 'Переходи акордів'], ['warm', 'Розминка'], ['rhythm', 'Ритм'], ['guess', 'Вгадай на слух']]],
+      ['Тренажери', [['blind', 'Наосліп'], ['fret', 'Ноти на грифі'], ['switch', 'Переходи акордів'], ['warm', 'Розминка'], ['rhythm', 'Ритм'], ['guess', 'Вгадай на слух'], ['echo', 'Повтори за мною'], ['whichC', 'Який акорд?']]],
       ['Довідник', [['chords', 'Акорди']]]];
     el.innerHTML = `<h2>Тюнер і вправи</h2><div class="tgrps">${G.map(([g, ts]) => `<div class="tgrp"><small>${g}</small><div class="tabs">${ts.map(([k, t]) => `<button data-t="${k}">${t}</button>`).join('')}</div></div>`).join('')}</div><div id="toolB"></div>`;
     let clean = null;
@@ -335,7 +340,7 @@ ${stages.map(sg => { const ls = L.filter(l => l.stage === sg), d = ls.filter(l =
       if (clean) clean(); clean = null; E.listen(null); E.quiet();
       el.querySelectorAll('.tgrps [data-t]').forEach(x => x.classList.toggle('on', x.dataset.t === t));
       if (st.toolTab !== t) { st.toolTab = t; St.save(); }
-      clean = ({ tuner: tunerTab, metro: metroTab, chords: chordsTab, switch: P.switchTab, blind: P.blindTab, warm: P.warmTab, guess: P.guessTab, rhythm: P.rhythmTab, fret: P.notesTab })[t]($('toolB'), arg);
+      clean = ({ tuner: tunerTab, metro: metroTab, chords: chordsTab, switch: P.switchTab, blind: P.blindTab, warm: P.warmTab, guess: P.guessTab, echo: P.echoTab, whichC: P.chordGuessTab, rhythm: P.rhythmTab, fret: P.notesTab })[t]($('toolB'), arg);
     };
     el.querySelectorAll('.tgrps [data-t]').forEach(b => { b.onclick = () => pick(b.dataset.t); });
     const ok = k => G.some(([, ts]) => ts.some(x => x[0] === k));

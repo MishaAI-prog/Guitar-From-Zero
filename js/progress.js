@@ -39,7 +39,7 @@
         saw: x.why.map(t => t[0].toUpperCase() + t.slice(1)).join('. ') + '.',
         mean: 'Цей урок ще не сидить у руках. Наступні уроки й пісні на ньому тримаються.',
         todo: 'Пройди урок ще раз з увімкненим слухом. Вийде без помилок - я перестану його тут показувати.',
-        go: [['Відкрити урок', 'lesson', x.l.id]] }));
+        go: [['Відкрити урок', 'lesson', x.l.id], ...(() => { const P = window.Practice, m = P.melodies().find(m => m.id === x.l.id); return m && P.weakSpot(m) >= 0 ? [['Найважче місце по колу', 'game', 'loop:' + x.l.id + '@w']] : []; })()] }));
     // 4. Ритм: останні 5 спроб, де відомо, скільки ударів було.
     const rh = log('rhythm').filter(e => e.n).slice(-5);
     if (rh.length >= 2) { const p = pct(rh.reduce((a, e) => a + e.ok, 0), rh.reduce((a, e) => a + e.n, 0)); if (p < 80) out.push({ sev: 1 - p / 100, t: 'Удари не в такт',

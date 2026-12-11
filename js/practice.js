@@ -386,9 +386,18 @@ ${micNote()}
   }).filter(Boolean),
   // Перебір пальцями (урок «Перебір»): кожен акорд - окреме коло, p i m a m i двічі. Ліва рука тримає акорд увесь час.
   ...window.Course.LESSONS.filter(l => l.stage === 'Перебір').flatMap(l => l.steps.filter(s => s.fp).map(s => ({ id: 'fp' + s.fp, t: 'Перебір ' + s.fp + ' (p i m a m i)', notes: s.notes })))];
+  // Найважче місце мелодії: 4 ноти поспіль, де в мене записано найбільше помилок (st.notes: [правильно, не та]).
+  // Показую, лише коли помилок там справді багато (у середньому понад чверть).
+  function weakSpot(m) {
+    const rate = c => { const v = st.notes[c[0] + '-' + c[1]]; return v && v[0] + v[1] >= 5 ? v[1] / (v[0] + v[1]) : 0; };
+    let best = -1, top = 0.25 * 4;
+    for (let i = 0; i + 4 <= m.notes.length; i++) { const r = m.notes.slice(i, i + 4).reduce((a, c) => a + rate(c), 0); if (r > top) { top = r; best = i; } }
+    return best;
+  }
   function loopTab(el, pre) {
-    const M = melodies(); let mel = M.find(m => m.id === pre) || M[0], seg = 'all', notes = [], bpm = 60, run = null, fails = 0, loops = 0, top = 0, cur = -1, hit = [], start = 0;
-    const segs = m => { const o = [['all', 'Уся мелодія (' + m.notes.length + ' нот)']]; if (m.notes.length > 10) for (let i = 0; i < m.notes.length; i += 8) o.push([String(i), `Ноти ${i + 1}-${Math.min(m.notes.length, i + 8)}`]); return o; };
+    const [preId, preSeg] = String(pre || '').split('@');
+    const M = melodies(); let mel = M.find(m => m.id === preId) || M[0], seg = 'all', notes = [], bpm = 60, run = null, fails = 0, loops = 0, top = 0, cur = -1, hit = [], start = 0;
+    const segs = m => { const o = [['all', 'Уся мелодія (' + m.notes.length + ' нот)']], w = weakSpot(m); if (w >= 0) o.push(['w' + w, `⚠ Найважче місце: ноти ${w + 1}-${w + 4} (тут найбільше помилок)`]); if (m.notes.length > 10) for (let i = 0; i < m.notes.length; i += 8) o.push([String(i), `Ноти ${i + 1}-${Math.min(m.notes.length, i + 8)}`]); return o; };
     const key = () => mel.id + ':' + seg;
     const rec = () => (st.loop || {})[key()];
     el.innerHTML = `<div class="card"><h3 style="margin-top:0">Мелодія по колу</h3>
@@ -405,7 +414,7 @@ ${micNote()}
     function pick() {
       if (run) return; mel = M[+$('lm').value]; const o = segs(mel); if (!o.some(x => x[0] === seg)) seg = 'all';
       $('ls').innerHTML = o.map(([v, t]) => `<option value="${v}">${t}</option>`).join(''); $('ls').value = seg;
-      notes = seg === 'all' ? mel.notes : mel.notes.slice(+seg, +seg + 8); bpm = (rec() && rec().bpm) || 60; cur = -1; loops = 0; paint(); recLine();
+      notes = seg === 'all' ? mel.notes : seg[0] === 'w' ? mel.notes.slice(+seg.slice(1), +seg.slice(1) + 4) : mel.notes.slice(+seg, +seg + 8); bpm = (rec() && rec().bpm) || 60; cur = -1; loops = 0; paint(); recLine();
     }
     $('lm').onchange = () => { seg = 'all'; pick(); }; $('ls').onchange = () => { seg = $('ls').value; pick(); };
     const lat = () => (st.lat || 0) / 1000;
@@ -447,9 +456,93 @@ ${micNote()}
       loop(E.audio.currentTime + 0.3, 4);
     };
     $('ld').onclick = () => { if (!run) E.playNotes(notes, 60 / bpm); };
+    if (preSeg === 'w') { const w = weakSpot(mel); if (w >= 0) seg = 'w' + w; }
     pick();
     return () => stop();
   }
 
-  window.Practice = { blindTab, dayBlind, songLoopTab, week, weekLine, WEEK, loopTab, switchTab, warmTab, guessTab, latencyBox, rhythmTab, notesTab };
+
+  // ---------- Повтори за мною ----------
+  // Вправу склала програма: я граю 2-4 ноти, ти повторюєш їх на гітарі в тому ж порядку. Рахую лише ноти, які почув.
+  function echoTab(el) {
+    let ph = [], k = 0, playing = false, shown = false, tries = 0, score = [0, 0], wait = 0, len = st.echoLen || 2;
+    el.innerHTML = `<div class="card"><h3 style="margin-top:0">Повтори за мною</h3>
+<p>Я граю коротку фразу з ${'2-4'} нот, а ти повторюєш її на гітарі в тому самому порядку. Слухати можна скільки завгодно. Підказка: спершу знайди першу ноту, далі слухай, вище чи нижче йде наступна. Вправу склала програма.</p>
+${micNote()}
+<div class="row"><label>Ноти <select id="el">${Object.entries(LV).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join('')}</select></label>
+<label>Довжина <select id="en">${[2, 3, 4].map(n => `<option value="${n}">${n} ноти</option>`).join('')}</select></label></div>
+<div class="row" style="margin-top:10px"><button class="main" id="ep">▶ Послухати фразу</button><button id="es">Показати ноти</button><button id="ex">Інша фраза</button></div>
+<div class="dots" id="ed" style="margin-top:12px"></div><div id="efb" class="fb mut"></div><p class="mut" id="esc"></p></div><div class="board" id="eb" style="margin-top:14px"></div>`;
+    $('el').value = st.guessLv; $('en').value = String(len);
+    const paint = () => {
+      $('ed').innerHTML = ph.map((x, i) => `<i class="${i < k ? 'd' : i === k ? 'c' : ''}"></i>`).join('');
+      $('esc').textContent = `Повторено: ${score[0]} з ${score[1]}`;
+      $('eb').innerHTML = shown && ph.length ? A.board(ph.map(c => [c[0], c[1], 0]), ph[Math.min(k, ph.length - 1)], false) : '';
+    };
+    const hear = () => { if (!ph.length) return fresh(); playing = true; E.playNotes(ph, 0.8, i => { if (i < 0) playing = false; }); };
+    function fresh() {
+      clearTimeout(wait);
+      const pool = LV[st.guessLv][1]; ph = [];
+      while (ph.length < len) { const c = pool[Math.floor(Math.random() * pool.length)], p = ph[ph.length - 1]; if (p && pool.length > 1 && p[0] === c[0] && p[1] === c[1]) continue; ph.push(c); }
+      k = 0; shown = false; tries = 0; score[1]++; paint(); hear();
+      say('efb', E.on ? 'Послухай і повтори.' : 'Щоб я перевірив, увімкни слух.', 'mut');
+    }
+    $('el').onchange = () => { st.guessLv = $('el').value; St.save(); score = [0, 0]; fresh(); };
+    $('en').onchange = () => { len = st.echoLen = +$('en').value; St.save(); score = [0, 0]; fresh(); };
+    $('ep').onclick = hear;
+    $('es').onclick = () => { if (!ph.length) return; shown = true; paint(); say('efb', 'Ось де ці ноти: ' + ph.map(c => `струна ${c[0]}, ${c[1] ? 'лад ' + c[1] : 'відкрита'}`).join(' → ') + '. Ця фраза не рахується як повторена.', 'mut'); };
+    $('ex').onclick = fresh;
+    E.listen({
+      expect: () => ph.length && k < ph.length ? C.midiAt(ph[k][0], ph[k][1]) : null,
+      onNote(m, near, n) {
+        if (playing || !ph.length || k >= ph.length || n < 4) return false;
+        const t = C.midiAt(ph[k][0], ph[k][1]);
+        if (near === t) {
+          k++; paint();
+          if (k < ph.length) { say('efb', `✓ ${C.fullName(t)}. Далі ${k + 1}-а нота.`, 'ok'); return true; }
+          if (!shown && tries < 3) score[0]++;
+          say('efb', '✓ Уся фраза! Наступна за мить.', 'ok'); paint();
+          wait = setTimeout(() => { if ($('eb')) fresh(); }, 1800); return true;
+        }
+        if (n < 8) return false;
+        tries++;
+        const prev = k ? C.midiAt(ph[k - 1][0], ph[k - 1][1]) : null;
+        say('efb', `Я чую ${C.fullName(near)}, а ${k + 1}-а нота ${near < t ? 'вища' : 'нижча'}.` + (prev !== null ? ` Вона ${t > prev ? 'вища' : t < prev ? 'нижча' : 'така сама'}, ніж попередня.` : '') + ' Почни фразу з першої ноти.' + (tries >= 3 ? ' Можеш натиснути «Показати ноти».' : ''), 'bad');
+        k = 0; paint(); return true;
+      },
+      onUnsure() {}
+    });
+    paint();
+    return () => { clearTimeout(wait); E.listen(null); };
+  }
+
+  // ---------- Який акорд? ----------
+  // Вправу склала програма: я граю акорд, ти вибираєш назву (або граєш його сам). Акорди - з пройдених уроків.
+  function chordGuessTab(el) {
+    const L = window.Course.LESSONS, has = id => st.done[id];
+    let set = [...(has('minor') ? ['Em', 'Am', 'Dm'] : []), ...(has('major') ? ['E', 'A', 'D'] : []), ...(has('gc') ? ['G', 'C'] : []), ...(has('sev') ? ['A7', 'E7'] : [])];
+    const early = set.length < 3; if (early) set = ['Em', 'Am', 'E', 'A'];
+    let cur = null, score = [0, 0], tried = false, wait = 0;
+    el.innerHTML = `<div class="card"><h3 style="margin-top:0">Який акорд?</h3>
+<p>Я граю акорд, а ти вгадуєш, який це. Натисни назву або зіграй цей акорд на гітарі. Мінорні (з «m») звучать сумніше, мажорні - світліше. ${early ? 'Поки акорди з уроків ще не пройдено, вгадуємо з чотирьох: Em, Am, E, A.' : 'Акорди - з уроків, які ти вже пройшов.'} Вправу склала програма.</p>
+${micNote()}
+<div class="row"><button class="main" id="cp">▶ Послухати акорд</button><button id="cx">Інший акорд</button></div>
+<div class="row" id="cb" style="margin-top:12px;flex-wrap:wrap">${set.map(n => `<button class="b2" data-c="${n}"><b>${n}</b><small>${/m$/.test(n) ? 'мінор' : /7$/.test(n) ? 'септакорд' : 'мажор'}</small></button>`).join('')}</div>
+<div id="cfb" class="fb mut"></div><p class="mut" id="csc"></p></div>`;
+    const paint = () => { $('csc').textContent = `Вгадано: ${score[0]} з ${score[1]}`; };
+    const hear = () => { if (!cur) return fresh(); E.strumChord(cur); };
+    function fresh() { clearTimeout(wait); let c; do { c = set[Math.floor(Math.random() * set.length)]; } while (c === cur && set.length > 1); cur = c; tried = false; score[1]++; paint(); hear(); say('cfb', 'Послухай. Який це акорд?', 'mut'); }
+    function answer(n, played) {
+      if (!cur) return;
+      if (n === cur) { if (!tried) score[0]++; say('cfb', `✓ Так, це ${cur}!${played ? ' І ти його зіграв.' : ''} Наступний за мить.`, 'ok'); cur = null; paint(); wait = setTimeout(() => { if ($('cb')) fresh(); }, 1800); return; }
+      tried = true; say('cfb', `Ні, це не ${n}. Послухай ще раз${/m$/.test(cur) !== /m$/.test(n) ? ': він звучить ' + (/m$/.test(cur) ? 'сумніше' : 'світліше') : ''}.`, 'bad');
+    }
+    el.querySelectorAll('[data-c]').forEach(b => { b.onclick = () => { E.strumChord(b.dataset.c); answer(b.dataset.c, false); }; });
+    $('cp').onclick = hear; $('cx').onclick = fresh;
+    E.listen({ onChord(v) { if (!cur) return; const n = set.find(x => S.judgeChord(v, x).ok); if (n) answer(n, true); } });
+    paint();
+    return () => { clearTimeout(wait); E.listen(null); };
+  }
+
+  window.Practice = { echoTab, chordGuessTab, weakSpot, melodies, blindTab, dayBlind, songLoopTab, week, weekLine, WEEK, loopTab, switchTab, warmTab, guessTab, latencyBox, rhythmTab, notesTab };
 })();
