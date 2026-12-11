@@ -394,3 +394,7 @@ details.more .moreP button{width:100%;justify-content:flex-start;text-align:left
 #ctlL span{opacity:.8}
 #ctlL i{font-style:normal;font-weight:700;color:var(--amb)}
 #ctlB.on span{color:var(--amb)}
+/* «🔁 Повторювати само» біля кнопки «Спочатку» / «Старт» */
+label.autoR{display:inline-flex;align-items:center;gap:6px;font-size:.92rem;color:var(--m);cursor:pointer;user-select:none}
+label.autoR input{width:18px;height:18px;accent-color:var(--amb)}
+.repN{font-weight:600;color:var(--amb)!important;margin:6px 0 0}

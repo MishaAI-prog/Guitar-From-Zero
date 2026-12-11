@@ -66,7 +66,7 @@ ${s.check ? `<div><h3 style="margin-top:0">Перевір себе</h3><p class=
       E.listen(null); paint();
       const lim = R.limit(list.length);
       if (err <= lim) { say(`Готово! Помилок: ${err}.`, 'ok'); if (!st.legendSeen) { st.legendSeen = true; St.save(); } o.pass('ok'); }
-      else { say(`Помилок ${err}, а можна не більше ${lim}. Зіграй ще раз повільніше: краще повільно й правильно.`, 'bad'); }
+      else { say(`Помилок ${err}, а можна не більше ${lim}. Зіграй ще раз повільніше: краще повільно й правильно.`, 'bad'); failed(el); }
     }
     function listen() {
       E.listen({
@@ -123,7 +123,7 @@ ${s.check ? `<div><h3 style="margin-top:0">Перевір себе</h3><p class=
       E.listen({ onChord(v) {
         if (i >= list.length) return;
         const r = S.judgeChord(v, list[i]);
-        if (r.ok) { i++; paint(); if (i < list.length) E.cue('ok'); if (i >= list.length) { E.listen(null); const lim = R.limit(list.length); if (err <= lim) { say(`Готово! Помилок: ${err}.`, 'ok'); o.pass('ok'); } else say(`Помилок ${err}, а можна не більше ${lim}. Ще раз, повільніше.`, 'bad'); } else say(r.text + ' Далі ' + list[i] + '.', 'ok'); }
+        if (r.ok) { i++; paint(); if (i < list.length) E.cue('ok'); if (i >= list.length) { E.listen(null); const lim = R.limit(list.length); if (err <= lim) { say(`Готово! Помилок: ${err}.`, 'ok'); o.pass('ok'); } else { say(`Помилок ${err}, а можна не більше ${lim}. Ще раз, повільніше.`, 'bad'); failed(el); } } else say(r.text + ' Далі ' + list[i] + '.', 'ok'); }
         else { err++; say(r.text, 'bad'); E.cue('bad'); miss(); }
       } });
     }
@@ -163,6 +163,7 @@ ${s.check ? `<div><h3 style="margin-top:0">Перевір себе</h3><p class=
       if (onTime >= need) { say(`Вчасно ${onTime} з ${n}.${ch}`, 'ok'); o.pass('ok'); }
       else say(`Вчасно ${onTime} з ${n}, треба ${need}.${ch} Натисни «Старт» ще раз: з кожним разом руки пам'ятають краще.`, 'bad');
       $('go').textContent = 'Ще раз';
+      if (onTime < need) failed(el);
     }
     $('go').onclick = () => {
       if (!E.on) return say('Спершу увімкни слух угорі.', 'bad');
@@ -224,6 +225,7 @@ ${s.check ? `<div><h3 style="margin-top:0">Перевір себе</h3><p class=
       else if (onTime >= need) say(`Вчасно ${onTime} з ${n}, але промахів ${err}. Зараховую лише без промахів. Натисни «Ще раз» і грай повільніше: краще трохи не встигнути, ніж зачепити не те.${ch}`, 'bad');
       else say(`Вчасно ${onTime} з ${n}, треба ${need}.${ch} Натисни «Ще раз»: точність спершу, швидкість прийде.`, 'bad');
       $('go').textContent = 'Ще раз';
+      if (onTime < need || err) failed(el);
     }
     $('go').onclick = () => {
       if (!E.on) return say('Спершу увімкни слух угорі.', 'bad');
@@ -309,7 +311,7 @@ ${s.check ? `<div><h3 style="margin-top:0">Перевір себе</h3><p class=
         else if (++fails >= 2 && lvl() > 0) { fails = 0; setLvl(lvl() - 1); sp = ' Трохи сповільнюю.'; }
         say(r.ok ? `Рівно! Вчасно ${ok} з ${count}.${sp}` : `Вчасно ${ok} з ${count}, треба ${NEED}. ${tips.slice(0, 2).join(' ')}${sp} Не страшно: натисни «Старт» ще раз, це вправа на кілька спроб.`, r.ok ? 'ok' : 'bad');
         $('ph').textContent = r.ok ? 'Вийшло!' : 'Ще раз - і буде краще.';
-        if (r.ok) o.pass('ok'); else miss();
+        if (r.ok) o.pass('ok'); else { miss(); failed(el); }
       });
     };
     say(E.on ? 'Натисни «Старт».' : 'Щоб я перевірив, увімкни слух угорі.', 'mut');
@@ -477,8 +479,9 @@ ${[-50, -25, 0, 25, 50].map(c => { const a = (c * 1.4 - 90) * Math.PI / 180; ret
   // o: { pass(result), gate(open, why), onNext, keys }
   function mount(el, s, o) {
     const k = kindOf(s);
+    clearTimeout(el._repT); el._mnt = (el._mnt || 0) + 1;
     const r = ({ read, notes, blind, strum, quick, rhythm, pattern, band, tuner })[k](el, s, o);
-    tidy(el);
+    tidy(el); repBox(el);
     return r;
   }
   // Рідкі кнопки кроку (великий екран, записати себе, спочатку, пройти без перевірки) - під «⋯ Ще», щоб на виду було головне.
@@ -493,6 +496,33 @@ ${[-50, -25, 0, 25, 50].map(c => { const a = (c * 1.4 - 90) * Math.PI / 180; ret
       bs.forEach(b => d.lastElementChild.append(b)); p.append(d);
       d.lastElementChild.addEventListener('click', e => { if (e.target.closest('button')) setTimeout(() => { d.open = false; }, 150); });
     });
+  }
+  // Не вийшло (забагато помилок): «↺ Спочатку» виходить з «⋯ Ще» прямо на екран.
+  // Якщо стоїть галочка «🔁 Повторювати само», через 3 секунди вправа сама починається знову (руки лишаються на гітарі).
+  const againOf = el => el.querySelector('#again') || el.querySelector('#go');
+  function repBox(el) {
+    const b = againOf(el); if (!b) return;
+    const row = (b.closest('details.more') || b).parentElement, l = document.createElement('label');
+    l.className = 'autoR'; l.title = 'Коли не вийшло, через 3 секунди почати вправу знову, без мишки';
+    l.innerHTML = `<input type="checkbox" id="autoRep"${st.autoRep ? ' checked' : ''}> Повторювати само`;
+    l.firstElementChild.onchange = e => { st.autoRep = e.target.checked; St.save(); if (!st.autoRep) clearTimeout(el._repT); };
+    const g = row.querySelector('.grow'); g ? g.before(l) : row.append(l);
+  }
+  function failed(el) {
+    const b = el.querySelector('#again');
+    if (b) { const d = b.closest('details.more'); if (d) { d.before(b); b.classList.add('main'); } }
+    clearTimeout(el._repT);
+    if (!st.autoRep) return;
+    const me = el._mnt, a0 = againOf(el);
+    let left = 3; const fb = el.querySelector('.repN') || Object.assign(document.createElement('p'), { className: 'repN mut' });
+    if (!fb.isConnected) { const f = el.querySelector('.fb') || el.lastElementChild; f.after(fb); }
+    const tick = () => {
+      if (!el.isConnected || !st.autoRep || el._mnt !== me) { fb.remove(); return; }
+      if (left === 0) { fb.remove(); const a = againOf(el); if (a && !a.disabled) a.click(); return; }
+      fb.textContent = `🔁 Ще раз через ${left}…`; left--; el._repT = setTimeout(tick, 1000);
+    };
+    if (a0) a0.addEventListener('click', () => { clearTimeout(el._repT); fb.remove(); }, { once: true });
+    tick();
   }
   document.addEventListener('click', e => { document.querySelectorAll('details.more[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; }); });
   window.Steps = { mount, kindOf, practical, shape, desc, FING, tuner, pattern };
