@@ -222,12 +222,95 @@
     return out.map(n => ({ m: n.m, t: n.t, d: n.n * H / rate }));
   }
 
+  // ---------- Guitar Pro 7/8 (.gp) ----------
+  // Файл .gp - це zip-архів, усередині Content/score.gpif (текст XML): доріжки, такти, удари, ноти зі струною й ладом.
+  // Розпаковуємо вбудованим у браузер розпаковувачем, нічого не завантажуємо. Повтори (репризи) граємо один раз, по порядку.
+  // Старі формати (.gp3/.gp4/.gp5/.gpx) влаштовані інакше: їх не читаємо, а підказуємо, як перезберегти.
+  async function unzip(bytes, want) {
+    const d = bytes, u16 = i => d[i] | d[i + 1] << 8, u32 = i => (d[i] | d[i + 1] << 8 | d[i + 2] << 16 | d[i + 3] << 24) >>> 0;
+    let e = -1; for (let i = d.length - 22; i >= Math.max(0, d.length - 65600); i--) if (u32(i) === 0x06054b50) { e = i; break; }
+    if (e < 0) throw Error('Це не файл Guitar Pro 7/8 (.gp): усередині немає архіву.');
+    let p = u32(e + 16);
+    for (let k = u16(e + 10); k > 0 && u32(p) === 0x02014b50; k--) {
+      const method = u16(p + 10), size = u32(p + 20), nl = u16(p + 28), xl = u16(p + 30), cl = u16(p + 32), off = u32(p + 42);
+      const name = new TextDecoder().decode(d.subarray(p + 46, p + 46 + nl));
+      if (want.test(name)) {
+        const start = off + 30 + u16(off + 26) + u16(off + 28), raw = d.subarray(start, start + size);
+        if (method === 0) return new TextDecoder().decode(raw);
+        if (method !== 8) throw Error('Файл стиснутий незвичним способом, я не можу його розпакувати.');
+        const out = await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
+        return new TextDecoder().decode(out);
+      }
+      p += 46 + nl + xl + cl;
+    }
+    throw Error('У файлі не знайшов нот (Content/score.gpif).');
+  }
+  const STEP = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  const NV = { Whole: 4, Half: 2, Quarter: 1, Eighth: 0.5, '16th': 0.25, '32nd': 0.125, '64th': 0.0625, '128th': 0.03125 };
+  function parseGpif(x) {
+    // розділ верхнього рівня: той, що починається з дочірніх елементів (бо <Bars>0 1</Bars> є й усередині тактів)
+    const sect = (tag, child) => { const m = x.match(new RegExp(`<${tag}>(${child ? `\\s*<${child}[ >]` : ''}[\\s\\S]*?)</${tag}>`)); return m ? m[1] : ''; };
+    const items = (body, tag) => { const r = {}, re = new RegExp(`<${tag} id="(\\d+)"[^>]*>([\\s\\S]*?)</${tag}>`, 'g'); let m; while ((m = re.exec(body))) r[m[1]] = m[2]; return r; };
+    const ids = s => (s || '').trim().split(/\s+/).filter(v => v !== '').map(Number);
+    const num = (s, re) => { const m = s.match(re); return m ? +m[1] : null; };
+    // темп: перша зміна темпу на кожен такт
+    const tempo = []; (sect('Automations').match(/<Automation>[\s\S]*?<\/Automation>/g) || []).forEach(a => {
+      if (!/<Type>Tempo<\/Type>/.test(a)) return; const v = num(a, /<Value>\s*([\d.]+)/); if (v > 0) tempo.push({ bar: num(a, /<Bar>(\d+)<\/Bar>/) || 0, bpm: v });
+    });
+    tempo.sort((a, b) => a.bar - b.bar);
+    const bpmAt = b => { let v = 120; tempo.forEach(t => { if (t.bar <= b) v = t.bpm; }); return v; };
+    const trackXml = sect('Tracks', 'Track'), tracksRaw = items(trackXml, 'Track');
+    const order = Object.keys(tracksRaw).map(Number).sort((a, b) => a - b);
+    const masters = (sect('MasterBars', 'MasterBar').match(/<MasterBar>[\s\S]*?<\/MasterBar>/g) || []);
+    const bars = items(sect('Bars', 'Bar'), 'Bar'), voices = items(sect('Voices', 'Voice'), 'Voice'), beats = items(sect('Beats', 'Beat'), 'Beat');
+    const notes = items(sect('Notes', 'Note'), 'Note'), rhythms = items(sect('Rhythms', 'Rhythm'), 'Rhythm');
+    if (!order.length || !masters.length) throw Error('У файлі немає доріжок або тактів.');
+    const dur = id => { const r = rhythms[id] || ''; let v = NV[(r.match(/<NoteValue>(\w+)<\/NoteValue>/) || [])[1]] || 1; const dots = num(r, /<AugmentationDot count="(\d)"/) || 0; v *= 2 - Math.pow(0.5, dots); const tn = r.match(/<PrimaryTuplet num="(\d+)" den="(\d+)"/); if (tn) v = v * +tn[2] / +tn[1]; return v; };
+    const out = order.map(tid => {
+      const tx = tracksRaw[tid], name = ((tx.match(/<Name>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/Name>/) || [])[1] || '').trim();
+      const tun = tx.match(/<Property name="Tuning">[\s\S]*?<Pitches>([^<]+)<\/Pitches>/), capo = num(tx, /<Property name="CapoFret">\s*<Fret>(\d+)/) || 0;
+      return { name, drum: /drumKit|<Type>drum/i.test(tx) || /<InstrumentSet>[\s\S]*?<Name>[^<]*Drum/i.test(tx), pitches: tun ? ids(tun[1]) : null, capo, notes: [] };
+    });
+    let t = 0;
+    masters.forEach((mb, bi) => {
+      const bpm = bpmAt(bi), q = 60 / bpm, ts = (mb.match(/<Time>(\d+)\/(\d+)<\/Time>/) || [0, 4, 4]), len = +ts[1] * 4 / +ts[2];
+      ids((mb.match(/<Bars>([^<]*)<\/Bars>/) || [])[1]).forEach((barId, ti) => {
+        const tr = out[ti]; if (!tr || tr.drum || barId < 0) return;
+        ids(((bars[barId] || '').match(/<Voices>([^<]*)<\/Voices>/) || [])[1]).forEach(vid => {
+          if (vid < 0) return; let at = 0;
+          ids(((voices[vid] || '').match(/<Beats>([^<]*)<\/Beats>/) || [])[1]).forEach(bid => {
+            const bx = beats[bid] || '', rid = num(bx, /<Rhythm ref="(\d+)"/), d = dur(rid);
+            if (/<GraceNotes>/.test(bx)) return; // форшлаги пропускаємо: вони не займають часу
+            ids((bx.match(/<Notes>([^<]*)<\/Notes>/) || [])[1]).forEach(nid => {
+              const nx = notes[nid] || ''; if (/<Tie[^>]*destination="true"/.test(nx)) return; // продовження зв'язаної ноти - не новий удар
+              const s = num(nx, /<Property name="String">\s*<String>(\d+)<\/String>/), f = num(nx, /<Property name="Fret">\s*<Fret>(\d+)<\/Fret>/);
+              let m = null;
+              if (s !== null && f !== null && tr.pitches && tr.pitches[s] !== undefined) m = tr.pitches[s] + f + tr.capo;
+              if (m === null) m = num(nx, /<Property name="Midi">\s*<Number>(\d+)/);
+              if (m === null) { const st = nx.match(/<Step>([A-G])<\/Step>[\s\S]*?<Octave>(-?\d+)<\/Octave>/), ac = (nx.match(/<Accidental>([^<]*)<\/Accidental>/) || [])[1] || ''; if (st) m = (+st[2] + 1) * 12 + STEP[st[1]] + (ac.split('#').length - 1) - (ac.split('b').length - 1); }
+              if (m !== null && m > 0 && m < 128) tr.notes.push({ m, t: +(t + at * q).toFixed(4), d: +(d * q).toFixed(4) });
+            });
+            at += d;
+          });
+        });
+      });
+      t += len * q;
+    });
+    return out.filter(tr => !tr.drum).map(tr => ({ name: tr.name, notes: tr.notes }));
+  }
+  async function parseGp(bytes) {
+    const head = String.fromCharCode(...bytes.subarray(0, 32));
+    if (/FICHIER GUITAR PRO/.test(head)) throw Error('Це старий формат Guitar Pro (.gp3, .gp4, .gp5). Я читаю лише .gp (Guitar Pro 7 і 8). Відкрий файл у Guitar Pro, TuxGuitar або MuseScore і збережи як .gp або як MIDI (.mid).');
+    if (/^BCF[ZS]/.test(head)) throw Error('Це формат Guitar Pro 6 (.gpx). Я читаю лише .gp (Guitar Pro 7 і 8). Відкрий файл у Guitar Pro або MuseScore і збережи як .gp або як MIDI (.mid).');
+    return parseGpif(await unzip(bytes, /score\.gpif$/i));
+  }
+
   // Пауер-акорд від основної ноти: струна 6 або 5, де ближче до головки.
   function power(rootPc) {
     const f6 = (rootPc - 4 + 12) % 12, f5 = (rootPc - 9 + 12) % 12;
     const [s, f] = f6 <= f5 ? [6, f6] : [5, f5];
     return [[s, f, f ? 1 : 0], [s - 1, f + 2, f ? 3 : 0]];
   }
-  const api = { chroma, judgeChord, CHORDS, parseMidi, melody, simplify, arrange, parseTab, chords, audioMelody, power };
+  const api = { chroma, judgeChord, CHORDS, parseMidi, melody, simplify, arrange, parseTab, parseGp, parseGpif, chords, audioMelody, power };
   if (typeof module !== 'undefined') module.exports = api; else root.Song = api;
 })(this);

@@ -20,7 +20,7 @@
       old.close();
     } catch (e) {}
   }
-  const kind = name => /\.(mid|midi)$/i.test(name) ? 'midi' : /\.(txt|tab)$/i.test(name) ? 'tab' : /\.(mp3|wav|ogg|m4a|flac|aac|opus|webm)$/i.test(name) ? 'audio' : null;
+  const kind = name => /\.(mid|midi)$/i.test(name) ? 'midi' : /\.(gp|gp3|gp4|gp5|gpx)$/i.test(name) ? 'gp' : /\.(txt|tab)$/i.test(name) ? 'tab' : /\.(mp3|wav|ogg|m4a|flac|aac|opus|webm)$/i.test(name) ? 'audio' : null;
 
   U.screens.songs = el => {
     let clean = null, dead = false;
@@ -30,11 +30,12 @@
       if (!songs.length && !localStorage.getItem('gfz-old-songs')) { try { localStorage.setItem('gfz-old-songs', '1'); } catch (e) {} await importOld(); songs = await all(); }
       if (dead) return;
       el.innerHTML = `<h2>Мої пісні</h2><p class="mut" style="max-width:70ch">Додай свій файл, і я зроблю з нього вправу. Файл лишається на цьому комп'ютері.</p>
-<div class="drop" id="drop"><p><b>Перетягни файл сюди</b> або <button class="main" id="pickB">Вибрати файл</button></p><input type="file" id="pick" hidden accept=".mid,.midi,.txt,.tab">
+<div class="drop" id="drop"><p><b>Перетягни файл сюди</b> або <button class="main" id="pickB">Вибрати файл</button></p><input type="file" id="pick" hidden accept=".mid,.midi,.gp,.gp3,.gp4,.gp5,.gpx,.txt,.tab">
 <div class="grid" style="margin-top:14px;text-align:left"><div><b>Табулатура (.txt)</b><br><span class="mut small">Найточніше: ноти точно ті, що в тексті. Скопіюй табулатуру з сайту в Блокнот і збережи.</span></div>
-<div><b>MIDI (.mid)</b><br><span class="mut small">Точні ноти мелодії. Я розкладу їх на струни й лади.</span></div></div></div>
-<h3>Збережені</h3><div class="card">${songs.length ? songs.sort((a, b) => b.added - a.added).map(r => `<div class="songrow"><b class="grow">${esc(r.name)}</b><span class="tag">${{ midi: 'MIDI', tab: 'табулатура', audio: 'запис' }[kind(r.name)] || '?'}</span><button data-o="${r.id}" class="main">Вчити</button><button data-d="${r.id}" class="ghost" title="Видалити зі списку">✕</button></div>`).join('') : '<p class="mut">Поки порожньо.</p>'}</div>`;
-      const take = async f => { if (!kind(f.name) || kind(f.name) === 'audio') return U.toast('Такий файл я не вмію відкрити. Підходять табулатура (.txt) і MIDI (.mid). Записи пісень (.mp3) я більше не розбираю: акорди з них виходили неточні.'); const id = await put({ name: f.name, blob: f, added: Date.now() }); open({ id, name: f.name, blob: f }); };
+<div><b>MIDI (.mid)</b><br><span class="mut small">Точні ноти мелодії. Я розкладу їх на струни й лади.</span></div>
+<div><b>Guitar Pro (.gp)</b><br><span class="mut small">Файл Guitar Pro 7 або 8. Ноти й ритм точні, барабани я пропускаю. Старі .gp5 і .gpx перезбережи як .gp або MIDI.</span></div></div></div>
+<h3>Збережені</h3><div class="card">${songs.length ? songs.sort((a, b) => b.added - a.added).map(r => `<div class="songrow"><b class="grow">${esc(r.name)}</b><span class="tag">${{ midi: 'MIDI', gp: 'Guitar Pro', tab: 'табулатура', audio: 'запис' }[kind(r.name)] || '?'}</span><button data-o="${r.id}" class="main">Вчити</button><button data-d="${r.id}" class="ghost" title="Видалити зі списку">✕</button></div>`).join('') : '<p class="mut">Поки порожньо.</p>'}</div>`;
+      const take = async f => { if (!kind(f.name) || kind(f.name) === 'audio') return U.toast('Такий файл я не вмію відкрити. Підходять табулатура (.txt), MIDI (.mid) і Guitar Pro (.gp). Записи пісень (.mp3) я більше не розбираю: акорди з них виходили неточні.'); const id = await put({ name: f.name, blob: f, added: Date.now() }); open({ id, name: f.name, blob: f }); };
       $('pickB').onclick = () => $('pick').click();
       $('pick').onchange = () => $('pick').files[0] && take($('pick').files[0]);
       const d = $('drop');
@@ -50,9 +51,10 @@
       $('back').onclick = list;
       try {
         if (k === 'tab') return notesSong($('sb'), S.parseTab(await r.blob.text()), 'Ноти, що в табулатурі стоять разом, вчимо по одній. Довжину нот текст не передає.');
-        if (k === 'midi') {
-          const tracks = S.parseMidi(new Uint8Array(await r.blob.arrayBuffer())).filter(t => t.notes.length);
-          if (!tracks.length) throw Error('У цьому MIDI немає нот.');
+        if (k === 'midi' || k === 'gp') {
+          const bytes = new Uint8Array(await r.blob.arrayBuffer());
+          const tracks = (k === 'gp' ? await S.parseGp(bytes) : S.parseMidi(bytes)).filter(t => t.notes.length);
+          if (!tracks.length) throw Error(k === 'gp' ? 'У цьому файлі Guitar Pro немає нот (крім барабанів).' : 'У цьому MIDI немає нот.');
           return midiSong($('sb'), tracks);
         }
         if (k === 'audio') throw Error('Записи пісень (.mp3, .wav) я більше не розбираю: акорди з них виходили неточні, а я рахую лише те, що чую напевно. Візьми табулатуру або MIDI цієї пісні.');
