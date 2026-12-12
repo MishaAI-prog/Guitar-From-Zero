@@ -58,13 +58,20 @@
         if (k === 'audio') throw Error('Записи пісень (.mp3, .wav) я більше не розбираю: акорди з них виходили неточні, а я рахую лише те, що чую напевно. Візьми табулатуру або MIDI цієї пісні.');
       } catch (e) { $('sb').innerHTML = `<div class="note stop">${esc(e.message || 'Не вдалося відкрити файл.')}</div>`; }
     }
-    function chunks(el2, notes, warn) {
+    // times - коли звучить кожна нота (з MIDI). Без них «Послухати всю пісню» грає рівно.
+    function chunks(el2, notes, warn, times) {
       const size = 12, parts = []; for (let i = 0; i < notes.length; i += size) parts.push(notes.slice(i, i + size));
-      let p = 0;
+      let p = 0, playing = false;
+      const stopAll = () => { if (playing) { playing = false; E.quiet(); } };
       const show = () => {
         if (clean) { clean(); clean = null; }
-        el2.innerHTML = `<p class="mut">${esc(warn || '')}</p><div class="row"><b>Уривок ${p + 1} з ${parts.length}</b><span class="grow"></span><button id="pp" ${p ? '' : 'disabled'}>← Попередній</button><button id="pn" ${p + 1 < parts.length ? '' : 'disabled'}>Наступний →</button><button id="pg" class="main">🎮 Грати як гру</button></div><div class="card" id="stp" style="margin-top:12px"></div>`;
-        $('pp').onclick = () => { p--; show(); }; $('pn').onclick = () => { p++; show(); };
+        el2.innerHTML = `<p class="mut">${esc(warn || '')}</p><div class="row"><b>Уривок ${p + 1} з ${parts.length}</b><button id="pall">▶ Послухати всю пісню</button><span class="grow"></span><button id="pp" ${p ? '' : 'disabled'}>← Попередній</button><button id="pn" ${p + 1 < parts.length ? '' : 'disabled'}>Наступний →</button><button id="pg" class="main">🎮 Грати як гру</button></div><div class="card" id="stp" style="margin-top:12px"></div>`;
+        $('pp').onclick = () => { stopAll(); p--; show(); }; $('pn').onclick = () => { stopAll(); p++; show(); };
+        $('pall').onclick = () => {
+          if (playing) { stopAll(); $('pall').textContent = '▶ Послухати всю пісню'; return; }
+          playing = true; $('pall').textContent = '■ Зупинити';
+          E.playNotes(notes, 0.55, i => { const b = $('pall'); if (!b || !playing) return; if (i < 0) { playing = false; b.textContent = '▶ Послухати всю пісню'; } else b.textContent = `■ Зупинити · уривок ${Math.floor(i / size) + 1} з ${parts.length}`; }, times && times.length === notes.length ? times : null);
+        };
         $('pg').onclick = () => { const part = parts[p]; U.go('game', { id: null, t: `Моя пісня · уривок ${p + 1}`, kind: 'notes', back: 'songs', notes: () => part }); };
         clean = Steps.mount($('stp'), { text: 'Зіграй уривок по нотах. Не поспішай: швидкість прийде сама.', notes: parts[p] }, {
           pass(r) { if (r === 'ok') U.toast(p + 1 < parts.length ? 'Уривок вийшов! Переходь до наступного.' : 'Усю пісню зіграно!'); },
@@ -84,7 +91,7 @@
       $('trk').value = tracks.reduce((a, t, i) => t.notes.length > tracks[a].notes.length ? i : a, 0);
       $('mk').onclick = () => {
         const lv = +$('lvl').value, mel = S.simplify(S.melody(tracks[+$('trk').value].notes), [0.4, 0.25, 0][lv]), ar = S.arrange(mel, [5, 7, 12][lv]);
-        chunks($('mw'), ar.notes, ar.folded ? `${U.nw(ar.folded, 'note')} перенесено на октаву, щоб вони вмістилися.` : '');
+        chunks($('mw'), ar.notes, ar.folded ? `${U.nw(ar.folded, 'note')} перенесено на октаву, щоб вони вмістилися.` : '', ar.times);
       };
     }
     list();

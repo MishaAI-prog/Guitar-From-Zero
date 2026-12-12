@@ -102,10 +102,11 @@
     if (len) { g.gain.setValueAtTime(g.gain.value, t + len * 0.5); g.gain.exponentialRampToValueAtTime(0.0001, t + len); n.stop(t + len + 0.02); }
     if (!(len && cable)) muteUntil = Math.max(muteUntil, t + (len ? len + 0.05 : 2.1)); // програма не слухає сама себе (крім підказки, коли гітара кабелем)
   }
-  function playNotes(list, gap = 0.7, onEach) {
-    ctx(); quiet(); const t0 = ac.currentTime + 0.1;
-    list.forEach(([s, f], i) => { pluck(C.midiAt(s, f), t0 + i * gap, 0.22); if (onEach) timers.push(setTimeout(() => onEach(i), (0.1 + i * gap) * 1000)); });
-    if (onEach) timers.push(setTimeout(() => onEach(-1), (0.3 + list.length * gap) * 1000));
+  // times (секунди, з MIDI) - грати в справжньому ритмі пісні; без них - рівно, через gap.
+  function playNotes(list, gap = 0.7, onEach, times) {
+    ctx(); quiet(); const t0 = ac.currentTime + 0.1, at = i => times ? times[i] - times[0] : i * gap;
+    list.forEach(([s, f], i) => { pluck(C.midiAt(s, f), t0 + at(i), 0.22); if (onEach) timers.push(setTimeout(() => onEach(i), (0.1 + at(i)) * 1000)); });
+    if (onEach) timers.push(setTimeout(() => onEach(-1), (0.3 + (list.length ? at(list.length - 1) + gap : 0)) * 1000));
   }
   function strumChord(name, t) {
     ctx(); t = t || ac.currentTime + 0.05;
