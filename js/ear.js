@@ -177,10 +177,10 @@
       if (mine !== session) return false;
       const cur = s.getAudioTracks()[0].getSettings().deviceId;
       // Якщо людина сама не вибирала вхід, беремо звукову коробочку UMC202HD, а не мікрофон ноутбука.
-      const umc = list.find(d => /umc|behringer/i.test(d.label));
+      const virt = d => d.deviceId === 'default' || d.deviceId === 'communications', umc = list.find(d => /umc|behringer/i.test(d.label) && !virt(d)) || list.find(d => /umc|behringer/i.test(d.label));
       if (!id && !st.devPick && umc && umc.deviceId !== cur) return start(umc.deviceId);
       st.dev = cur || ''; St.save();
-      const me = list.find(d => d.deviceId === cur); cable = !!(me && /umc|behringer|focusrite|scarlett|steinberg|presonus|audient|m-audio|irig|guitar|instrument|line in/i.test(me.label)); if (me && me.label) ui.status('Я слухаю: ' + me.label.replace(/^.*\((.*)\).*$/, '$1') + '. Зіграй, і смужка рухатиметься', '');
+      const me = list.find(d => d.deviceId === cur); cable = !!(me && /umc|behringer|focusrite|scarlett|steinberg|presonus|audient|m-audio|irig|guitar|instrument|line in/i.test(me.label)); if (me && me.label) ui.status('Я слухаю: ' + me.label.replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i, '').replace(/^[^(]*\((.*)\)\s*$/, '$1') + '. Зіграй, і смужка рухатиметься', '');
       ui.devices(list.map((d, i) => ({ id: d.deviceId, name: d.label || 'Вхід ' + (i + 1), on: d.deviceId === cur })));
       return true;
     } catch (e) {
