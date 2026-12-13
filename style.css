@@ -399,3 +399,12 @@ label.autoR{display:inline-flex;align-items:center;gap:6px;font-size:.92rem;colo
 label.autoR input{width:18px;height:18px;accent-color:var(--amb)}
 .repN{font-weight:600;color:var(--amb)!important;margin:6px 0 0}
 .warnL{color:var(--amb);margin:6px 0 0}
+
+/* Ноти пісні */
+.shbar{position:sticky;top:66px;z-index:4;background:var(--bg);padding:8px 0;align-items:center}
+.sheet{display:flex;flex-wrap:wrap;gap:14px 0;align-items:flex-start;overflow-x:auto}
+.sheet .bar{display:block;flex:none;cursor:pointer;border-radius:8px;scroll-margin:150px}
+.sheet .bar line{stroke:var(--line);stroke-width:1}.sheet .bar .bl{stroke:var(--m)}
+.sheet .bar text{fill:var(--t);font:600 14px system-ui;text-anchor:middle}.sheet .bar .nr{fill:var(--m);font-weight:400;font-size:12px;text-anchor:start}
+.sheet .bar rect{fill:var(--s1)}.sheet .bar.sel{background:color-mix(in srgb,var(--amb) 14%,transparent)}.sheet .bar.sel rect{fill:color-mix(in srgb,var(--amb) 14%,var(--s1))}
+.sheet .bar.now .nr{fill:var(--cur);font-weight:700}.sheet .bar g.cur rect{fill:var(--cur)}.sheet .bar g.cur text{fill:#111}

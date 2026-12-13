@@ -271,8 +271,9 @@
       const tun = tx.match(/<Property name="Tuning">[\s\S]*?<Pitches>([^<]+)<\/Pitches>/), capo = num(tx, /<Property name="CapoFret">\s*<Fret>(\d+)/) || 0;
       return { name, drum: /drumKit|<Type>drum/i.test(tx) || /<InstrumentSet>[\s\S]*?<Name>[^<]*Drum/i.test(tx), pitches: tun ? ids(tun[1]) : null, capo, notes: [] };
     });
-    let t = 0;
+    let t = 0; const starts = [];
     masters.forEach((mb, bi) => {
+      starts.push(+t.toFixed(4));
       const bpm = bpmAt(bi), q = 60 / bpm, ts = (mb.match(/<Time>(\d+)\/(\d+)<\/Time>/) || [0, 4, 4]), len = +ts[1] * 4 / +ts[2];
       ids((mb.match(/<Bars>([^<]*)<\/Bars>/) || [])[1]).forEach((barId, ti) => {
         const tr = out[ti]; if (!tr || tr.drum || barId < 0) return;
@@ -288,7 +289,7 @@
               if (s !== null && f !== null && tr.pitches && tr.pitches[s] !== undefined) m = tr.pitches[s] + f + tr.capo;
               if (m === null) m = num(nx, /<Property name="Midi">\s*<Number>(\d+)/);
               if (m === null) { const st = nx.match(/<Step>([A-G])<\/Step>[\s\S]*?<Octave>(-?\d+)<\/Octave>/), ac = (nx.match(/<Accidental>([^<]*)<\/Accidental>/) || [])[1] || ''; if (st) m = (+st[2] + 1) * 12 + STEP[st[1]] + (ac.split('#').length - 1) - (ac.split('b').length - 1); }
-              if (m !== null && m > 0 && m < 128) tr.notes.push({ m, t: +(t + at * q).toFixed(4), d: +(d * q).toFixed(4) });
+              if (m !== null && m > 0 && m < 128) { const nn = { m, t: +(t + at * q).toFixed(4), d: +(d * q).toFixed(4) }; if (s !== null && f !== null && tr.pitches && tr.pitches[s] !== undefined) { nn.gs = s; nn.f = f; } tr.notes.push(nn); }
             });
             at += d;
           });
@@ -296,7 +297,7 @@
       });
       t += len * q;
     });
-    return out.filter(tr => !tr.drum).map(tr => ({ name: tr.name, notes: tr.notes }));
+    return out.filter(tr => !tr.drum).map(tr => ({ name: tr.name, notes: tr.notes, tuning: tr.pitches, capo: tr.capo, bars: starts }));
   }
   async function parseGp(bytes) {
     const head = String.fromCharCode(...bytes.subarray(0, 32));

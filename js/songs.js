@@ -44,7 +44,9 @@
       el.querySelectorAll('[data-o]').forEach(b => { b.onclick = () => open(songs.find(r => r.id === +b.dataset.o)); });
       el.querySelectorAll('[data-d]').forEach(b => { b.onclick = async () => { await del(+b.dataset.d); list(); }; });
     }
+    let songName = '';
     async function open(r) {
+      songName = r.name.replace(/\.[^.]+$/, '');
       if (clean) { clean(); clean = null; }
       const k = kind(r.name);
       el.innerHTML = `<div class="lhead"><div class="grow"><p class="eyebrow">Моя пісня</p><h2>${esc(r.name)}</h2></div><button id="back" class="ghost">← Усі пісні</button></div><div id="sb"><p class="mut">Відкриваю…</p></div>`;
@@ -61,14 +63,15 @@
       } catch (e) { $('sb').innerHTML = `<div class="note stop">${esc(e.message || 'Не вдалося відкрити файл.')}</div>`; }
     }
     // times - коли звучить кожна нота (з MIDI). Без них «Послухати всю пісню» грає рівно.
-    function chunks(el2, notes, warn, times) {
+    function chunks(el2, notes, warn, times, sheet) {
       const size = 12, parts = []; for (let i = 0; i < notes.length; i += size) parts.push(notes.slice(i, i + size));
       let p = 0, playing = false;
       const stopAll = () => { if (playing) { playing = false; E.quiet(); } };
       const show = () => {
         if (clean) { clean(); clean = null; }
-        el2.innerHTML = `<p class="mut">${esc(warn || '')}</p><div class="row"><b>Уривок ${p + 1} з ${parts.length}</b><button id="pall">▶ Послухати всю пісню</button><span class="grow"></span><button id="pp" ${p ? '' : 'disabled'}>← Попередній</button><button id="pn" ${p + 1 < parts.length ? '' : 'disabled'}>Наступний →</button><button id="pg" class="main">🎮 Грати як гру</button></div><div class="card" id="stp" style="margin-top:12px"></div>`;
+        el2.innerHTML = `<p class="mut">${esc(warn || '')}</p><div class="row"><b>Уривок ${p + 1} з ${parts.length}</b><button id="pall">▶ Послухати всю пісню</button><button id="psheet">📜 Ноти пісні</button><span class="grow"></span><button id="pp" ${p ? '' : 'disabled'}>← Попередній</button><button id="pn" ${p + 1 < parts.length ? '' : 'disabled'}>Наступний →</button><button id="pg" class="main">🎮 Грати як гру</button></div><div class="card" id="stp" style="margin-top:12px"></div>`;
         $('pp').onclick = () => { stopAll(); p--; show(); }; $('pn').onclick = () => { stopAll(); p++; show(); };
+        $('psheet').onclick = () => { stopAll(); openSheet(sheet || (() => window.Sheet.fromNotes(notes))); };
         $('pall').onclick = () => {
           if (playing) { stopAll(); $('pall').textContent = '▶ Послухати всю пісню'; return; }
           playing = true; $('pall').textContent = '■ Зупинити';
@@ -82,18 +85,24 @@
       };
       show();
     }
+    function openSheet(make) { U.go('sheet', { t: songName, back: ['songs'], make }); }
     function notesSong(el2, notes, warn) {
       const max = Math.max(...notes.map(n => n[1]));
       chunks(el2, notes, (warn || '') + (max > 12 ? ` Тут є високі лади (до ${max}). Якщо важко, почни з простішої пісні.` : ''));
     }
     function midiSong(el2, tracks) {
       el2.innerHTML = `<div class="card"><div class="row"><label>Доріжка <select id="trk">${tracks.map((t, i) => `<option value="${i}">${esc(t.name || 'Доріжка ' + (i + 1))} · ${t.notes.length} нот</option>`).join('')}</select></label>
-<label>Складність <select id="lvl"><option value="0">Дуже легко: лише лади 0-5, рідші ноти</option><option value="1">Легше: лади 0-7</option><option value="2">Повністю: лади 0-12</option></select></label><button id="mk" class="main">Зробити вправу</button></div>
+<label>Складність <select id="lvl"><option value="0">Дуже легко: лише лади 0-5, рідші ноти</option><option value="1">Легше: лади 0-7</option><option value="2">Повністю: лади 0-12</option></select></label><button id="msheet">📜 Ноти пісні</button><button id="mk" class="main">Зробити вправу</button></div>
 <p class="small mut">Якщо мелодія не вміщується на гітару, я переношу ноти на октаву: назва ноти та сама, але вище чи нижче.</p></div><div id="mw" style="margin-top:14px"></div>`;
       $('trk').value = tracks.reduce((a, t, i) => t.notes.length > tracks[a].notes.length ? i : a, 0);
+      // .gp: ноти сторінки - точно як у файлі; MIDI: мелодія, розкладена на лади (за вибраною складністю).
+      const sheetOf = ar => () => { const tr = tracks[+trk]; return tr.tuning && tr.notes.some(n => n.gs !== undefined) ? window.Sheet.fromTrack(tr) : window.Sheet.fromMelody(ar.notes, ar.times); };
+      let trk = $('trk').value;
+      $('msheet').onclick = () => { trk = $('trk').value; const lv = +$('lvl').value, mel = S.simplify(S.melody(tracks[+trk].notes), [0.4, 0.25, 0][lv]); openSheet(sheetOf(S.arrange(mel, [5, 7, 12][lv]))); };
       $('mk').onclick = () => {
+        trk = $('trk').value;
         const lv = +$('lvl').value, mel = S.simplify(S.melody(tracks[+$('trk').value].notes), [0.4, 0.25, 0][lv]), ar = S.arrange(mel, [5, 7, 12][lv]);
-        chunks($('mw'), ar.notes, ar.folded ? `${U.nw(ar.folded, 'note')} перенесено на октаву, щоб вони вмістилися.` : '', ar.times);
+        chunks($('mw'), ar.notes, ar.folded ? `${U.nw(ar.folded, 'note')} перенесено на октаву, щоб вони вмістилися.` : '', ar.times, sheetOf(ar));
       };
     }
     list();

@@ -33,7 +33,7 @@
 
   // ---------- сторінка «Гра»: усі ігри в одному місці ----------
   // tab: 'notes' (Ноти летять), 'sloop', 'loop' (з уточненням 'loop:fpAm'), 'band'. Об'єкт - це рівень, який треба одразу грати.
-  const GT = [['notes', 'Ноти летять'], ['sloop', 'Пісня по колу'], ['loop', 'Мелодія по колу'], ['band', 'Гра з гуртом']];
+  const GT = [['notes', 'Ноти летять'], ['sloop', 'Пісня по колу'], ['loop', 'Мелодія по колу'], ['band', 'Гра з гуртом'], ['sheet', 'Ноти пісень']];
   U.screens.game = (el, custom) => {
     if (custom && typeof custom === 'object') return play(el, custom);
     const [t0, sub] = String(custom || '').split(':'), ok = k => GT.some(x => x[0] === k);
@@ -42,7 +42,7 @@
     const pick = (t, arg) => {
       if (clean) clean(); clean = null; E.listen(null); E.quiet();
       if (st.gameTab !== t) { st.gameTab = t; St.save(); }
-      const P = window.Practice, f = { notes: levels, sloop: P.songLoopTab, loop: P.loopTab, band: U.bandTab }[t];
+      const P = window.Practice, f = { notes: levels, sloop: P.songLoopTab, loop: P.loopTab, band: U.bandTab, sheet: window.Sheet.list }[t];
       const r = f($('gmB'), arg); clean = typeof r === 'function' ? r : null;
     };
     const first = ok(t0) ? t0 : ok(st.gameTab) ? st.gameTab : 'notes';
