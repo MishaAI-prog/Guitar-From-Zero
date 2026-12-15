@@ -197,7 +197,9 @@ ${s.check ? `<div><h3 style="margin-top:0">Перевір себе</h3><p class=
     const T = () => s.T || (st.blindT || {})[key] || s.t0 || 5; // s.t0 - скільки дати вперше (далі підлаштовую) // s.T - сталий час (виклик тижня: однаково для мене й друга)
     const mark = (c, ok) => { const k = c[0] + '-' + c[1], v = st.notes[k] = st.notes[k] || [0, 0]; v[ok ? 0 : 1]++; };
     const make = () => { const a = []; while (a.length < n) { const c = pool[Math.floor(Math.random() * pool.length)]; const p = a[a.length - 1]; if (pool.length > 1 && p && p[0] === c[0] && p[1] === c[1]) continue; a.push(c); } return a; };
-    const big = c => `<span>${c[0]}<small>струна</small></span>` + (c[1] ? `<span>${c[1]}<small>лад</small></span>` : '');
+    // Струна й лад виглядають по-різному, щоб не плутати: струна - кольоровий блок з малюнком шести струн, лад - блок з рамкою.
+    const lines = st_ => `<svg viewBox="0 0 120 62" aria-hidden="true">${[1, 2, 3, 4, 5, 6].map(k => `<line x1="4" x2="116" y1="${k * 10 - 4}" y2="${k * 10 - 4}" stroke="#111" stroke-opacity="${k === st_ ? 1 : 0.3}" stroke-width="${k === st_ ? 7 : 1.5}" stroke-linecap="round"/>`).join('')}</svg>`;
+    const big = c => `<span class="bs" style="--c:${A.SC[c[0]]}"><small>струна</small>${c[0]}${lines(c[0])}</span><span class="bf"><small>лад</small>${c[1]}<em>${c[1] ? 'притисни' : 'не притискай'}</em></span>`;
     el.innerHTML = `<p class="say">${s.text}</p>${micNote()}
 <div class="grid"><div class="card" style="text-align:center"><p class="eyebrow">Не дивись на гриф: дивись сюди</p><div class="bigchord blindT" id="bc">?</div><p class="mut" id="bn">&nbsp;</p>
 <div class="qbar"><i id="qb"></i></div><p class="mut" id="nx">${U.nw(n, 'time')} · на кожен ${T()} с</p><div class="dots" id="dt" style="justify-content:center"></div></div>
