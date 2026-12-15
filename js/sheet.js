@@ -84,7 +84,7 @@
     let timer = 0, sel = null, speed = 1, cur = null;
     el.innerHTML = `<div class="lhead"><div class="grow"><p class="eyebrow">Ноти пісні</p><h2>${esc(song.t)}</h2></div><button id="shBack" class="ghost">← Назад</button></div>
 ${data.warn ? `<div class="note">${esc(data.warn)}</div>` : ''}
-<div class="shbar row"><button id="shPlay" class="main">▶ Грати</button><button id="shWait">🎯 Чекаю на тебе</button><button id="shSkip" hidden>Пропустити</button><label class="row">Темп <select id="shSpd"><option value="1">як є</option><option value="0.75">75%</option><option value="0.5">50%</option></select></label><button id="shAll" hidden>Прибрати повтор</button><span class="mut small grow" id="shInfo">Клацни такт, щоб повторювати його. Клацни ще один - повторю шматок між ними.</span></div>
+<div class="shbar row"><button id="shPlay" class="main">▶ Грати</button><button id="shRe" title="З першого такту (або з початку вибраного шматка)">⏮ Спочатку</button><button id="shWait">🎯 Чекаю на тебе</button><button id="shSkip" hidden>Пропустити</button><label class="row">Темп <select id="shSpd"><option value="1">як є</option><option value="0.75">75%</option><option value="0.5">50%</option></select></label><button id="shAll" hidden>Прибрати повтор</button><span class="mut small grow" id="shInfo">Клацни такт, щоб повторювати його. Клацни ще один - повторю шматок між ними.</span></div>
 <p class="small mut">Лінії зверху вниз: ${data.names.join(' ')}. Цифра - лад, 0 - відкрита струна.</p>
 <p id="shSay" class="shsay" aria-live="polite"></p>
 <div class="card sheet" id="shB">${bars.length ? bars.map((b, i) => barSvg(b, i, data.names.length)).join('') : '<p class="mut">Тут немає нот.</p>'}</div>`;
@@ -176,6 +176,7 @@ ${data.warn ? `<div class="note">${esc(data.warn)}</div>` : ''}
     $('shPlay').onclick = () => timer ? stop() : play();
     $('shWait').onclick = () => { if (wait) { stopWait(); say(''); } else startWait(); };
     $('shSkip').onclick = () => { if (wait) advance(false); };
+    $('shRe').onclick = () => { if (wait) return startWait(); scrollTo(0, 0); play(); };
     $('shSpd').onchange = () => { speed = +$('shSpd').value; if (timer) play(); };
     $('shAll').onclick = () => { sel = null; paintSel(); if (timer) play(); else if (wait) startWait(); };
     $('shB').onclick = e => {

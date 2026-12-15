@@ -65,7 +65,7 @@ else {
   out.push('Кнопки: ' + (fmt(use.b || {}) || 'ще нічого'));
   const KNOWN = { s: ['today', 'session', 'course', 'lesson', 'game', 'tools', 'progress', 'guitar', 'songs', 'challenge'],
     t: ['tools:metro', 'tools:blind', 'tools:fret', 'tools:switch', 'tools:warm', 'tools:rhythm', 'tools:guess', 'tools:echo', 'tools:whichC', 'tools:chords', 'game:sheet', 'game:sloop', 'game:loop', 'game:band', 'progress:chart', 'progress:diary', 'progress:friend', 'guitar:live', 'guitar:ear', 'guitar:backup'],
-    b: ['shortS', 'more', 'demo', 'slow', 'bigB', 'recB', 'again', 'selfB', 'setB', 'zoomB', 'themeB', 'newsB', 'helpB', 'ctlB', 'autoRep', 'shWait'] };
+    b: ['shortS', 'more', 'demo', 'slow', 'bigB', 'recB', 'again', 'selfB', 'setB', 'zoomB', 'themeB', 'newsB', 'helpB', 'ctlB', 'autoRep', 'shWait', 'lRe', 'sRe', 'shRe', 'pfirst'] };
   const never = [...KNOWN.s.filter(k => !(use.s || {})[k]), ...KNOWN.t.filter(k => !(use.s || {})[k]), ...KNOWN.b.filter(k => !(use.b || {})[k])];
   if (never.length) out.push('Ще жодного разу: ' + never.join(', '));
 }

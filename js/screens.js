@@ -118,9 +118,10 @@ ${Object.values(st.days).filter(v => v > 0).length >= 14 ? '' : `<div class="gri
       E.listen(null); E.quiet(); scrollTo(0, 0);
       if (k >= tasks.length) return finish();
       const x = tasks[k];
-      el.innerHTML = `<div class="row" style="margin-bottom:6px"><p class="eyebrow" style="margin:0">${short ? 'Коротке заняття' : 'Заняття'} · крок ${k + 1} з ${tasks.length} · <span id="sMin">${Math.floor((Date.now() - t0) / 60000)} хв</span></p><span class="grow"></span><button id="sOut" class="ghost">Закінчити заняття</button></div>
+      el.innerHTML = `<div class="row" style="margin-bottom:6px"><p class="eyebrow" style="margin:0">${short ? 'Коротке заняття' : 'Заняття'} · крок ${k + 1} з ${tasks.length} · <span id="sMin">${Math.floor((Date.now() - t0) / 60000)} хв</span></p><span class="grow"></span><button id="sRe" title="Заняття з першого кроку">⏮ Заняття спочатку</button><button id="sOut" class="ghost">Закінчити заняття</button></div>
 <div class="steps">${tasks.map((_, i) => `<i class="${i < k ? 'd' : i === k ? 'c' : ''}"></i>`).join('')}</div><div id="sBody"></div>`;
       $('sOut').onclick = () => finish(true);
+      $('sRe').onclick = () => { k = 0; show(); };
       const body = $('sBody');
       if (x.type === 'lesson') { clean = player(body, x.l, { session: true, onDone: () => { k++; show(); } }); return; }
       if (x.type === 'ear') {
@@ -249,12 +250,13 @@ ${n ? `<p>Наступного разу: <b>${esc(n.t)}</b></p>` : ''}<p class="
       E.listen(null); E.quiet();
       const s = pwOf(l, l.steps[i]), k = key(l, i), had = st.pass[k]; window.curLesson = l; att.t0 = performance.now();
       el.innerHTML = `<div class="lhead"><div class="grow"><p class="eyebrow">${esc(l.stage)}${l.by ? ' · ' + esc(l.by) : ''}</p><h2>${esc(l.t)}</h2><p class="mut">${esc(l.goal || '')}</p>${pwBox(l)}${earWarn(l.steps[i])}${bestLine(l)}${window.Sound ? Sound.tipLine(l) : ''}</div>
-${opt.session ? '' : '<button id="toCourse" class="ghost">← Усі уроки</button>'}</div>
+<button id="lRe" title="Урок з першого кроку. Пройдене не стирається.">⏮ Урок спочатку</button>${opt.session ? '' : '<button id="toCourse" class="ghost">← Усі уроки</button>'}</div>
 <div class="steps">${l.steps.map((_, j) => { const p = st.pass[key(l, j)]; return `<i class="${j === i ? 'c' : p === 'self' ? 'u' : p ? 'd' : ''}" title="Крок ${j + 1}"></i>`; }).join('')}</div>
 <div class="card" id="stp"></div>
 <div class="nav"><button id="prevB" ${i ? '' : 'disabled'}>← Назад</button><span class="why" id="why"></span>${strumHint(s)}${had && Steps.practical(s) ? '<button id="skipS" class="ghost" title="Цей крок ти вже проходив. Без гри зірок за урок не буде.">Пропустити крок</button>' : ''}<button class="main big" id="nextB">${i + 1 < l.steps.length ? 'Далі →' : 'Завершити урок'}</button></div>
 <p class="src">Крок ${i + 1} з ${l.steps.length} · Джерела: ${U.srcLinks(SRC, l.src)}</p>`;
       if ($('toCourse')) $('toCourse').onclick = () => U.go('course');
+      $('lRe').onclick = () => { i = 0; att.err = 0; att.t = 0; att.ok.clear(); scrollTo(0, 0); show(); };
       el.querySelectorAll('.warnL [data-a]').forEach(b => { b.onclick = () => U.go(b.dataset.a, b.dataset.b); });
       el.querySelectorAll('[data-pw]').forEach(b => { b.onclick = () => { st.pw = b.dataset.pw === '1'; St.save(); show(); }; });
       let res = null;

@@ -69,7 +69,8 @@
       const stopAll = () => { if (playing) { playing = false; E.quiet(); } };
       const show = () => {
         if (clean) { clean(); clean = null; }
-        el2.innerHTML = `<p class="mut">${esc(warn || '')}</p><div class="row"><b>Уривок ${p + 1} з ${parts.length}</b><button id="pall">▶ Послухати всю пісню</button><button id="psheet">📜 Ноти пісні</button><span class="grow"></span><button id="pp" ${p ? '' : 'disabled'}>← Попередній</button><button id="pn" ${p + 1 < parts.length ? '' : 'disabled'}>Наступний →</button><button id="pg" class="main">🎮 Грати як гру</button></div><div class="card" id="stp" style="margin-top:12px"></div>`;
+        el2.innerHTML = `<p class="mut">${esc(warn || '')}</p><div class="row"><b>Уривок ${p + 1} з ${parts.length}</b><button id="pall">▶ Послухати всю пісню</button><button id="psheet">📜 Ноти пісні</button><span class="grow"></span><button id="pfirst" ${p ? '' : 'disabled'}>⏮ Спочатку</button><button id="pp" ${p ? '' : 'disabled'}>← Попередній</button><button id="pn" ${p + 1 < parts.length ? '' : 'disabled'}>Наступний →</button><button id="pg" class="main">🎮 Грати як гру</button></div><div class="card" id="stp" style="margin-top:12px"></div>`;
+        $('pfirst').onclick = () => { stopAll(); p = 0; show(); };
         $('pp').onclick = () => { stopAll(); p--; show(); }; $('pn').onclick = () => { stopAll(); p++; show(); };
         $('psheet').onclick = () => { stopAll(); openSheet(sheet || (() => window.Sheet.fromNotes(notes))); };
         $('pall').onclick = () => {
