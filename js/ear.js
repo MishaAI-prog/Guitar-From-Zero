@@ -4,6 +4,9 @@
   let ac = null, stream = null, src = null, mono = null, chs = [], useCh = 0, gain = null, an = null, an2 = null, an3 = null, buf = null, buf2 = null, buf3 = null, session = 0;
   let Lis = null, ctl = null, muteUntil = 0, onsetAt = 0, floor = 1, noise = 1, heardAt = 0, out = null, nodes = [];
   let nt = { on: 0, cand: null, n: 0, used: null, mix: 0, track: false }, th = [], chordAt = 0, prevN = null, prevAt = 0;
+  // Ноту зараховуємо лише після удару по струні: armed - удар був, а ноту з нього ще не прийняли.
+  // Інакше «грає» сама зміна ладу на струні, що ще дзвенить. armFrom - після переходу між кроками чекаємо, поки стихне удар «далі».
+  let armed = false, armFrom = 0;
   const ag = { t: 0, end: 0, pk: 0 }, lv = { t: 0, end: 0, pk: 0, top: 0 };
   const ui = { status() {}, level() {}, state() {}, devices() {} };
   const tones = {};
@@ -274,8 +277,9 @@
       if (nt.used !== null) { prevN = nt.used; prevAt = now; } // ця струна може ще дзвеніти після нового удару
       onsetAt = now; heardAt = Date.now(); th = []; nt = { on: now, cand: null, n: 0, used: null, mix: 0, track: false, pre: floor };
       if (L && L.onHit) L.onHit(now);
-      if (anyHit) anyHit(now);
-      if (L && L.onChord) chordAt = now + 0.45;
+      if (now >= armFrom) armed = true;
+      if (anyHit) anyHit(now); // тут крок може змінитись (три удари - «Далі»): тоді listen() скасовує armed
+      if (L && L.onChord && now >= armFrom) chordAt = now + 0.45;
     }
     if (!L || now < muteUntil) return;
     if (L.onChord) { if (chordAt && now >= chordAt) { chordAt = 0; an2.getFloatTimeDomainData(buf2); L.onChord(S.chroma(buf2, ac.sampleRate)); } return; }
@@ -288,17 +292,18 @@
     // Тихий звук із шумом: якщо відомо, яку ноту чекаємо, перевіряємо точним слухом тюнера (смуга навколо ноти).
     // Він повертає справжню висоту того, що звучить, тож чужа нота так само буде «не та», а не «правильно».
     if (!q.f && L.expect && L.expect() !== null) { an3.getFloatTimeDomainData(buf3); const z = C.tunePitch(buf3.subarray(buf3.length - Math.round(ac.sampleRate * 0.2)), ac.sampleRate, L.expect()); if (z.f && z.clean > 0.85) q = { f: z.f }; }
-    if (!q.f) { nt.n = 0; if (now - nt.on > 0.25 && ++nt.mix === 14 && nt.used === null && L.onUnsure) L.onUnsure(); return; }
+    if (!q.f) { nt.n = 0; if (armed && now - nt.on > 0.25 && ++nt.mix === 14 && nt.used === null && L.onUnsure) L.onUnsure(); return; }
     nt.mix = 0;
     const m = C.midiOf(q.f), near = Math.round(m);
     if (nt.track && L.onTrack) L.onTrack(m);
     if (near === nt.cand) nt.n++; else { nt.cand = near; nt.n = 1; }
-    if (nt.n < 4 || now - nt.on < 0.12 || near === nt.used || (nt.used !== null && Math.abs(near - nt.used) === 12)) return; // та сама струна ще дзвенить
+    // L.legato (урок hammer-on і pull-off): друга нота звучить без медіатора, тож удар потрібен лише першій.
+    if (!(armed || (L.legato && nt.used !== null)) || nt.n < 4 || now - nt.on < 0.12 || near === nt.used || (nt.used !== null && Math.abs(near - nt.used) === 12)) return; // та сама струна ще дзвенить
     // Попередня струна (уже почута й оцінена) ще дзвенить, а чекаємо іншу ноту: це не нова гра, помилкою не рахуємо.
     // Якщо ж чекаємо саме цю ноту (повтор у мелодії), пропускаємо далі як звичайно.
     // Але якщо звук помітно гучніший, ніж перед ударом (удвічі), це не дзвін, а новий удар по тій самій струні: рахуємо.
     if (prevN !== null && now - prevAt < 4 && (near === prevN || Math.abs(near - prevN) === 12) && L.expect && L.expect() !== null && near !== L.expect() && !(nt.pre > 0 && v > nt.pre * 2)) { prevAt = now; if (!nt.rang) { nt.rang = true; if (L.onRing) L.onRing(); } return; }
-    if (L.onNote(m, near, nt.n, now - nt.on)) { nt.used = near; nt.track = true; }
+    if (L.onNote(m, near, nt.n, now - nt.on)) { nt.used = near; nt.track = true; armed = false; }
   }
   setInterval(tick, 40);
   // хвилини гри: рахуємо секунди, коли за останні 8 с чути струни
@@ -332,7 +337,7 @@
 
   window.Ear = {
     ui, start, stop, ctx, setOut, outputs, cue, hint, setMon, setMonVol, setAmp, delayMs, pluck, playNotes, strumChord, click, quiet, mute, setVol, setBoost, long, recSelf, recordRaw,
-    listen(x) { Lis = x || null; prevN = null; nt = { on: ac ? ac.currentTime : 0, cand: null, n: 0, used: null, mix: 0, track: false }; th = []; chordAt = 0; },
+    listen(x) { Lis = x || null; prevN = null; armed = false; armFrom = ac && onsetAt && ac.currentTime - onsetAt < 1 ? ac.currentTime + 0.6 : 0; nt = { on: ac ? ac.currentTime : 0, cand: null, n: 0, used: null, mix: 0, track: false }; th = []; chordAt = 0; },
     set onAnyHit(f) { anyHit = f; },
     set control(x) { ctl = x || null; if (!Lis) chordAt = 0; }, get busy() { return !!Lis; },
     get on() { return !!an; }, get rate() { return ac ? ac.sampleRate : 48000; }, get now() { return ac ? ac.currentTime : 0; },

@@ -70,7 +70,7 @@ ${s.check ? `<div><h3 style="margin-top:0">Перевір себе</h3><p class=
     }
     function listen() {
       E.listen({
-        expect: () => i < list.length ? C.midiAt(list[i][0], list[i][1]) : null,
+        expect: () => i < list.length ? C.midiAt(list[i][0], list[i][1]) : null, legato: s.legato,
         onNote(mid, near, n) {
           if (playing || i >= list.length) return false;
           const [sv, fv] = list[i], r = C.judge(mid, sv, fv);
