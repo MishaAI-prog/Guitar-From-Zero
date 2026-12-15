@@ -408,3 +408,4 @@ label.autoR input{width:18px;height:18px;accent-color:var(--amb)}
 .sheet .bar text{fill:var(--t);font:600 14px system-ui;text-anchor:middle}.sheet .bar .nr{fill:var(--m);font-weight:400;font-size:12px;text-anchor:start}
 .sheet .bar rect{fill:var(--s1)}.sheet .bar.sel{background:color-mix(in srgb,var(--amb) 14%,transparent)}.sheet .bar.sel rect{fill:color-mix(in srgb,var(--amb) 14%,var(--s1))}
 .sheet .bar.now .nr{fill:var(--cur);font-weight:700}.sheet .bar g.cur rect{fill:var(--cur)}.sheet .bar g.cur text{fill:#111}
+.shsay{min-height:28px;margin:4px 0 10px;font-size:19px;font-weight:600}.shsay.ok{color:var(--ok)}.shsay.bad{color:var(--bad)}

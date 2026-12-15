@@ -1,7 +1,7 @@
 // «Ноти пісні»: уся пісня однією сторінкою табулатури (такти, лінії струн, лади), із курсором,
 // повтором вибраних тактів і повільнішим темпом. Звук - той самий змодельований звук програми.
 (function () {
-  const C = window.Core, E = window.Ear, U = window.UI, { LESSONS: L, CH } = window.Course, $ = U.$, esc = U.esc;
+  const C = window.Core, S = window.Song, E = window.Ear, St = window.Store, st = St.st, U = window.UI, { LESSONS: L, CH } = window.Course, $ = U.$, esc = U.esc;
   const STD = [40, 45, 50, 55, 59, 64]; // від товстої до тонкої
   const letter = m => ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'][m % 12];
   const STD_NAMES = STD.map(letter).reverse(); // зверху вниз, тонка перша
@@ -84,8 +84,9 @@
     let timer = 0, sel = null, speed = 1, cur = null;
     el.innerHTML = `<div class="lhead"><div class="grow"><p class="eyebrow">Ноти пісні</p><h2>${esc(song.t)}</h2></div><button id="shBack" class="ghost">← Назад</button></div>
 ${data.warn ? `<div class="note">${esc(data.warn)}</div>` : ''}
-<div class="shbar row"><button id="shPlay" class="main">▶ Грати</button><label class="row">Темп <select id="shSpd"><option value="1">як є</option><option value="0.75">75%</option><option value="0.5">50%</option></select></label><button id="shAll" hidden>Прибрати повтор</button><span class="mut small grow" id="shInfo">Клацни такт, щоб повторювати його. Клацни ще один - повторю шматок між ними.</span></div>
+<div class="shbar row"><button id="shPlay" class="main">▶ Грати</button><button id="shWait">🎯 Чекаю на тебе</button><button id="shSkip" hidden>Пропустити</button><label class="row">Темп <select id="shSpd"><option value="1">як є</option><option value="0.75">75%</option><option value="0.5">50%</option></select></label><button id="shAll" hidden>Прибрати повтор</button><span class="mut small grow" id="shInfo">Клацни такт, щоб повторювати його. Клацни ще один - повторю шматок між ними.</span></div>
 <p class="small mut">Лінії зверху вниз: ${data.names.join(' ')}. Цифра - лад, 0 - відкрита струна.</p>
+<p id="shSay" class="shsay" aria-live="polite"></p>
 <div class="card sheet" id="shB">${bars.length ? bars.map((b, i) => barSvg(b, i, data.names.length)).join('') : '<p class="mut">Тут немає нот.</p>'}</div>`;
     $('shBack').onclick = () => U.go(...(song.back || ['game', 'sheet']));
     const barEl = i => el.querySelector(`[data-b="${i}"]`);
@@ -107,8 +108,57 @@ ${data.warn ? `<div class="note">${esc(data.warn)}</div>` : ''}
       clearInterval(timer); timer = 0; E.quiet(); mark(null);
       if ($('shPlay')) $('shPlay').textContent = '▶ Грати';
     }
+    // ---------- «Чекаю на тебе»: курсор стоїть, доки не почую правильну ноту чи акорд ----------
+    let wait = null;
+    const say = (t, cls) => { const p = $('shSay'); if (p) { p.textContent = t; p.className = 'shsay ' + (cls || ''); } };
+    const what = x => x.chord ? 'акорд ' + x.chord : x.n.map(n => `струна ${n.s}, ${n.f ? 'лад ' + n.f : 'відкрита'}`).join(' + ');
+    function stopWait() {
+      if (!wait) return;
+      wait = null; E.listen(null); mark(null);
+      if ($('shWait')) { $('shWait').textContent = '🎯 Чекаю на тебе'; $('shSkip').hidden = true; }
+    }
+    function ask(before) { const x = wait.q[wait.j]; mark(x.key, x.i); say((before ? before + ' ' : '') + 'Грай: ' + what(x) + '.' + (x.n.length > 1 && !x.chord ? ' Досить, щоб я почув одну з цих нот.' : ''), before ? 'ok' : ''); }
+    // ok: true - зіграно правильно, false - пропущено
+    function advance(ok) {
+      if (ok) { wait.ok++; E.cue('ok'); }
+      if (++wait.j < wait.q.length) return ask(ok ? 'Є!' : 'Пропущено.');
+      const res = `Правильно ${wait.ok} з ${wait.q.length}, помилок ${wait.err}.`;
+      St.log({ k: 'sheet', on: wait.ok, n: wait.q.length, err: wait.err });
+      if (sel) { wait.j = 0; wait.ok = 0; wait.err = 0; return ask(res + ' Ще коло.'); }
+      stopWait(); say(res, 'ok');
+    }
+    // st.notes - статистика помилок по струнах і ладах; чужий стрій туди не пишемо.
+    const count = (n, ok) => { if (data.warn || n.f > 22) return; const k = n.s + '-' + n.f, v = st.notes[k] = st.notes[k] || [0, 0]; v[ok ? 0 : 1]++; };
+    function startWait() {
+      stop(); stopWait(); if (!bars.length) return;
+      if (!E.on) return say('Спершу увімкни слух угорі, тоді я чекатиму на тебе.', 'bad');
+      const [a, b] = sel || [0, bars.length - 1], q = [];
+      for (let i = a; i <= b; i++) bars[i].ev.forEach((e, k) => q.push({ n: e.n, chord: bars[i].chord, key: i + '-' + k, i }));
+      if (!q.length) return;
+      wait = { q, j: 0, ok: 0, err: 0 };
+      $('shWait').textContent = '■ Досить'; $('shSkip').hidden = false;
+      const top = () => wait.q[wait.j].n.reduce((x, y) => y.m > x.m ? y : x);
+      E.listen(q[0].chord ? {
+        onChord(v) {
+          if (!wait) return;
+          const r = S.judgeChord(v, wait.q[wait.j].chord);
+          if (r.ok) advance(true); else { wait.err++; E.cue('bad'); say(r.text, 'bad'); }
+        }
+      } : {
+        expect: () => wait ? top().m : null,
+        onNote(mid, near, cnt) {
+          if (!wait) return false;
+          const hit = wait.q[wait.j].n.find(n => n.m === near);
+          if (hit && cnt >= 4) { count(hit, true); advance(true); return true; }
+          if (!hit && cnt >= 8) { const n = top(); wait.err++; count(n, false); E.cue('bad'); say(`Чую ${C.nameOf(near)}, а треба ${C.nameOf(n.m)}: ${what(wait.q[wait.j])}.`, 'bad'); return true; }
+          return false;
+        },
+        onUnsure() { say('Чую кілька струн одразу. Заглуши зайві. Помилкою не рахую.', ''); }
+      });
+      ask();
+    }
     function play() {
-      stop(); if (!bars.length) return;
+      stopWait(); stop(); if (!bars.length) return;
       E.ctx(); E.quiet();
       const [a, b] = sel || [0, bars.length - 1], loop = !!sel, q = [];
       let total = 0;
@@ -124,14 +174,16 @@ ${data.warn ? `<div class="note">${esc(data.warn)}</div>` : ''}
       }, 40);
     }
     $('shPlay').onclick = () => timer ? stop() : play();
+    $('shWait').onclick = () => { if (wait) { stopWait(); say(''); } else startWait(); };
+    $('shSkip').onclick = () => { if (wait) advance(false); };
     $('shSpd').onchange = () => { speed = +$('shSpd').value; if (timer) play(); };
-    $('shAll').onclick = () => { sel = null; paintSel(); if (timer) play(); };
+    $('shAll').onclick = () => { sel = null; paintSel(); if (timer) play(); else if (wait) startWait(); };
     $('shB').onclick = e => {
       const s = e.target.closest('.bar'); if (!s) return; const i = +s.dataset.b;
       sel = sel && sel[0] === sel[1] && sel[0] !== i ? [Math.min(sel[0], i), Math.max(sel[0], i)] : [i, i];
-      paintSel(); if (timer) play();
+      paintSel(); if (timer) play(); else if (wait) startWait();
     };
-    return stop;
+    return () => { stop(); stopWait(); };
   };
 
   window.Sheet = { list, songs, fromNotes, fromChords, fromTrack, fromMelody };
