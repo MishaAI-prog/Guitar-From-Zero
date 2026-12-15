@@ -13,6 +13,15 @@
   const applyOut = () => { if (ac && ac.setSinkId) ac.setSinkId(st.out || '').catch(() => { if (st.out) { st.out = ''; St.save(); ac.setSinkId('').catch(() => {}); } }); };
   const ctx = () => { if (!ac) { ac = new AudioContext(); if (st.out) applyOut(); } if (ac.state !== 'running') ac.resume(); return ac; };
   const setOut = id => { st.out = id || ''; St.save(); ctx(); applyOut(); };
+  // Навушники (особливо Bluetooth) вмикаються й зникають під час гри. Тоді звук програми може зупинитись разом зі слухом:
+  // переходимо на вихід Windows (вибір людини не стираємо), а коли навушники повернулись - знову на них. І будимо звук, якщо став.
+  const wake = () => { if (ac && ac.state !== 'running' && ac.state !== 'closed') ac.resume().catch(() => {}); };
+  if (navigator.mediaDevices) navigator.mediaDevices.addEventListener('devicechange', async () => {
+    if (!ac) return;
+    if (st.out && ac.setSinkId) { const here = (await navigator.mediaDevices.enumerateDevices()).some(d => d.kind === 'audiooutput' && d.deviceId === st.out); await ac.setSinkId(here ? st.out : '').catch(() => {}); }
+    wake();
+  });
+  setInterval(() => { if (an) wake(); }, 2000);
   const outputs = async () => (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audiooutput' && d.deviceId !== 'communications');
   // ---------- чути гітару через комп'ютер (наприклад, у Bluetooth-навушниках) ----------
   // Звук гітари йде лише з програми у вибраний вихід. Нічого в Windows чи на коробочці не змінюємо.
