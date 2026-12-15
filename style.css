@@ -413,3 +413,4 @@ label.autoR input{width:18px;height:18px;accent-color:var(--amb)}
 .sheet .bar rect{fill:var(--s1)}.sheet .bar.sel{background:color-mix(in srgb,var(--amb) 14%,transparent)}.sheet .bar.sel rect{fill:color-mix(in srgb,var(--amb) 14%,var(--s1))}
 .sheet .bar.now .nr{fill:var(--cur);font-weight:700}.sheet .bar g.cur rect{fill:var(--cur)}.sheet .bar g.cur text{fill:#111}
 .shsay{min-height:28px;margin:4px 0 10px;font-size:19px;font-weight:600}.shsay.ok{color:var(--ok)}.shsay.bad{color:var(--bad)}
+.vid{margin:8px 0 0}.vid a{display:inline-block;padding:8px 14px;border:1px solid var(--line);border-radius:12px;font-weight:600;color:var(--t);text-decoration:none}

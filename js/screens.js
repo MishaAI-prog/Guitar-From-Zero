@@ -240,6 +240,10 @@ ${n ? `<p>Наступного разу: <b>${esc(n.t)}</b></p>` : ''}<p class="
   }
   // Урок, де я перевіряю гру, а слух на цій гітарі ще не перевірено: попереджаємо, що мої «помилки» можуть бути неточні.
   const earWarn = s => st.done.tune && !earOk() && Steps.practical(s) ? `<p class="small warnL">⚠ Слух на твоїй гітарі ще не перевірено, тож я можу помилятися. <button class="link" data-a="guitar" data-b="ear">Перевірити (2 хвилини)</button></p>` : '';
+  // Відео на YouTube, де видно руки. Відкривається в браузері комп'ютера лише коли натиснеш (потрібен інтернет).
+  const V_HANDS = ['ML-BMRCBFzU', 'Ліва рука крупно: палець на кожен лад (англійською, Andy Letke)'], V_HOLD = ['704lxnod--A', 'Як тримати гітару й медіатор (українською)'];
+  const VIDEOS = { hold: [V_HOLD], pick: [V_HOLD], press: [V_HANDS], spider: [V_HANDS], n1: [V_HANDS], n2: [V_HANDS], blindF: [V_HANDS] };
+  const videoLine = l => (VIDEOS[l.id] || []).map(([v, t]) => `<p class="vid"><a href="https://www.youtube.com/watch?v=${v}" target="_blank" rel="noopener">▶ Відео: ${esc(t)}</a></p>`).join('');
   function player(el, l, opt) {
     let i = opt.step !== undefined ? opt.step : firstOpen(l), clean = null;
     const att = { err: 0, t: 0, ok: new Set(), t0: 0 }, onMiss = () => { att.err++; };
@@ -249,7 +253,7 @@ ${n ? `<p>Наступного разу: <b>${esc(n.t)}</b></p>` : ''}<p class="
       stopAuto(); E.onAnyHit = null;
       E.listen(null); E.quiet();
       const s = pwOf(l, l.steps[i]), k = key(l, i), had = st.pass[k]; window.curLesson = l; att.t0 = performance.now();
-      el.innerHTML = `<div class="lhead"><div class="grow"><p class="eyebrow">${esc(l.stage)}${l.by ? ' · ' + esc(l.by) : ''}</p><h2>${esc(l.t)}</h2><p class="mut">${esc(l.goal || '')}</p>${pwBox(l)}${earWarn(l.steps[i])}${bestLine(l)}${window.Sound ? Sound.tipLine(l) : ''}</div>
+      el.innerHTML = `<div class="lhead"><div class="grow"><p class="eyebrow">${esc(l.stage)}${l.by ? ' · ' + esc(l.by) : ''}</p><h2>${esc(l.t)}</h2><p class="mut">${esc(l.goal || '')}</p>${videoLine(l)}${pwBox(l)}${earWarn(l.steps[i])}${bestLine(l)}${window.Sound ? Sound.tipLine(l) : ''}</div>
 <button id="lRe" title="Урок з першого кроку. Пройдене не стирається.">⏮ Урок спочатку</button>${opt.session ? '' : '<button id="toCourse" class="ghost">← Усі уроки</button>'}</div>
 <div class="steps">${l.steps.map((_, j) => { const p = st.pass[key(l, j)]; return `<i class="${j === i ? 'c' : p === 'self' ? 'u' : p ? 'd' : ''}" title="Крок ${j + 1}"></i>`; }).join('')}</div>
 <div class="card" id="stp"></div>
